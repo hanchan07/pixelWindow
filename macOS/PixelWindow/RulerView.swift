@@ -11,6 +11,11 @@ final class RulerView: NSView {
     var palette = RulerColor.orange.palette {
         didSet { needsDisplay = true }
     }
+    var tickStyle: RulerTickStyle = .standard {
+        didSet {
+            if tickStyle != oldValue { needsDisplay = true }
+        }
+    }
     private var tickTone: TickTone = .twoTone
     private(set) var textColor: NSColor = .black
     private var drag: Drag?
@@ -78,8 +83,7 @@ final class RulerView: NSView {
         let trailingEdge: CGRectEdge = horizontal ? .maxYEdge : .maxXEdge
         for position in stride(from: 10, to: Int(length.rounded(.up)), by: 5) {
             let offset = CGFloat(position)
-            let isMajor = position.isMultiple(of: 50)
-            let lengthInPoints = min(isMajor ? 13 : position.isMultiple(of: 10) ? 8 : 4, depth / 3)
+            let lengthInPoints = min(tickStyle.length(at: position), depth / 3)
             let tickLength = (lengthInPoints / lineWidth).rounded(.down) * lineWidth
             let leading = horizontal
                 ? CGRect(x: offset, y: 0, width: lineWidth, height: tickLength)
@@ -90,7 +94,7 @@ final class RulerView: NSView {
             drawMark(leading, lightEdge: leadingEdge)
             drawMark(trailing, lightEdge: trailingEdge)
 
-            guard isMajor, depth >= 33 else { continue }
+            guard position.isMultiple(of: 50), depth >= 33 else { continue }
             let label = styled(String(position), font: tickFont)
             let labelSize = label.size()
             let origin = horizontal

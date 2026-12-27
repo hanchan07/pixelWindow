@@ -7,10 +7,12 @@ import ScreenCaptureKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let defaults: UserDefaults
     private static let rulerColorKey = "rulerColor"
+    private static let tickStyleKey = "tickStyle"
     private static let contrastKey = "tickContrast"
     private static let resumeAutomaticKey = "resumeAutomaticAfterScreenRecordingAccess"
     private static let contrastLog = Logger(subsystem: "local.pixelwindow", category: "Automatic Contrast")
     private var manualContrast: TickContrast
+    private var tickStyle: RulerTickStyle
     private var waitingForScreenRecording = false
     private var automaticActive = false
     private var samplingTask: Task<Void, Never>?
@@ -22,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         self.defaults = defaults
         let savedContrast = defaults.string(forKey: Self.contrastKey).flatMap(TickContrast.init(rawValue:)) ?? .twoTone
         manualContrast = savedContrast == .automatic ? .twoTone : savedContrast
+        tickStyle = defaults.string(forKey: Self.tickStyleKey).flatMap(RulerTickStyle.init(rawValue:)) ?? .standard
         super.init()
     }
 
@@ -78,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let ruler = RulerWindowController(frame: frame, opacity: source?.opacity ?? 0.4,
                                           color: source?.color ?? savedColor ?? .orange, appDelegate: self)
         rulers.append(ruler)
+        ruler.setTickStyle(tickStyle)
         if automaticActive {
             ruler.setAutomaticTickTone(nil)
         } else {
@@ -308,6 +312,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         addMenu(contrastMenu, to: menu)
 
+        let styleMenu = NSMenu(title: "Tick Style")
+        for style in RulerTickStyle.allCases {
+            let item = command(style.title, #selector(selectTickStyle(_:)))
+            item.identifier = NSUserInterfaceItemIdentifier(style.rawValue)
+            styleMenu.addItem(item)
+        }
+        addMenu(styleMenu, to: menu)
+
         let presets = NSMenu(title: "Presets (pt)")
         for preset in RulerPreset.allCases {
             let item = command(preset.title, #selector(applyPreset(_:)), ruler: ruler)
@@ -367,6 +379,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             menuItem.state = !automaticActive && manualContrast.rawValue == menuItem.identifier?.rawValue ? .on : .off
             return true
+        case #selector(selectTickStyle(_:)):
+            menuItem.state = tickStyle.rawValue == menuItem.identifier?.rawValue ? .on : .off
+            return true
         case #selector(applyPreset(_:)), #selector(copyDimension(_:)):
             break
         case #selector(closeWindow(_:)):
@@ -415,6 +430,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         defaults.removeObject(forKey: Self.resumeAutomaticKey)
         defaults.set(mode.rawValue, forKey: Self.contrastKey)
         stopAutomatic()
+    }
+
+    @objc private func selectTickStyle(_ sender: NSMenuItem) {
+        guard let identifier = sender.identifier, let style = RulerTickStyle(rawValue: identifier.rawValue) else { return }
+        tickStyle = style
+        defaults.set(style.rawValue, forKey: Self.tickStyleKey)
+        for ruler in rulers { ruler.setTickStyle(style) }
     }
 
     @objc private func applyPreset(_ sender: NSMenuItem) {

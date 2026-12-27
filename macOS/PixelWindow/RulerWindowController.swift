@@ -70,6 +70,10 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
         rulerView.palette = color.palette
     }
 
+    func setTickStyle(_ style: RulerTickStyle) {
+        rulerView.tickStyle = style
+    }
+
     func setTickTone(_ tone: TickTone) {
         lastAutomaticTone = nil
         setContrast(tickTone: tone, automatic: false)

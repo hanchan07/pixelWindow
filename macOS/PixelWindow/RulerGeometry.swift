@@ -64,6 +64,23 @@ enum RulerGeometry {
     }
 }
 
+enum RulerTickStyle: String, CaseIterable {
+    case standard, classic
+
+    var title: String { rawValue.capitalized }
+
+    func length(at position: Int) -> CGFloat {
+        let isNumbered = position.isMultiple(of: 50)
+        switch self {
+        case .classic:
+            return isNumbered ? 15 : 10
+        case .standard:
+            if isNumbered { return 13 }
+            return position.isMultiple(of: 10) ? 8 : 4
+        }
+    }
+}
+
 enum RulerPreset: Int, CaseIterable {
     case svga, xga, wxga
     case sd, hd, fullHD, qhd, ultraHD

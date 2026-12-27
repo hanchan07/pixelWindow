@@ -18,6 +18,8 @@ struct RulerWindowState: Codable {
 }
 
 final class RulerWindowController: NSWindowController, NSWindowDelegate {
+    static let defaultOpacity: CGFloat = 0.4
+
     weak var appDelegate: AppDelegate?
     private let rulerView = RulerView()
     private var frameBeforeFullScreen: CGRect?
@@ -29,6 +31,7 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
 
     var fillsScreen: Bool { frameBeforeFullScreen != nil }
     var fullScreenMenuTitle: String { fillsScreen ? "Exit Full Screen" : "Full Screen" }
+    var opacityPercent: Int { Int((opacity * 100).rounded()) }
 
     var sessionState: RulerWindowState? {
         guard let window else { return nil }
@@ -38,7 +41,7 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
 
     init(frame: CGRect, opacity: CGFloat, color: RulerColor, appDelegate: AppDelegate,
          keepsOnTop: Bool = false, frameBeforeFullScreen: CGRect? = nil) {
-        self.opacity = opacity
+        self.opacity = Self.clampedOpacity(opacity)
         self.color = color
         self.appDelegate = appDelegate
         self.keepsOnTop = keepsOnTop
@@ -78,9 +81,18 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func changeOpacity(by delta: CGFloat) {
-        guard delta != 0 else { return }
-        opacity = min(1, max(0.08, opacity + delta))
+        setOpacity(opacity + delta)
+    }
+
+    func setOpacity(_ value: CGFloat) {
+        let newOpacity = Self.clampedOpacity(value)
+        guard newOpacity != opacity else { return }
+        opacity = newOpacity
         rulerView.needsDisplay = true
+    }
+
+    private static func clampedOpacity(_ value: CGFloat) -> CGFloat {
+        min(1, max(0.08, value))
     }
 
     func setColor(_ color: RulerColor) {

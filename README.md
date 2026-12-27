@@ -24,7 +24,7 @@ The release build uses local ad hoc signing. Distribution requires Developer ID 
 | Move the ruler | Drag inside it or use the arrow keys |
 | Resize the ruler | Drag an edge or corner, or use Option with the arrow keys |
 | Move or resize by five points | Hold Shift with the arrow keys |
-| Change opacity | Scroll over the ruler |
+| Change opacity | Scroll over the ruler or open **Opacity** in the **Ruler** or right-click menu to see the current value, choose a preset, or reset to 40% |
 | Change a ruler's color | Choose **Color** in the **Ruler** menu or the right-click menu |
 | Change the Dock icon | Choose **Follow Ruler Color** or a fixed color under **PixelWindow → Dock Icon** |
 | Change tick contrast | Choose **Tick Contrast** in the **Ruler** menu or the right-click menu |

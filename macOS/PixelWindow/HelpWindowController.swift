@@ -42,7 +42,7 @@ final class HelpWindowController: NSWindowController {
         ]
         let sections = [
             ("Move and resize", "Drag the middle to move. Drag any edge or corner to resize. Use the arrow keys to move by 1 point. Hold Option to resize or Shift to move or resize by 5 points."),
-            ("Adjust the overlay", "Scroll over the ruler to change its opacity. Use Color to change the selected ruler. PixelWindow remembers the last color you chose. Use Keep On Top to float that ruler above ordinary windows. Full Screen fills the current display. Press Esc to restore the previous size."),
+            ("Adjust the overlay", "Scroll over the ruler or open Opacity to see the current percentage, choose a preset, or reset to 40%. Use Color to change the selected ruler. Use Keep On Top to float that ruler above ordinary windows. Full Screen fills the current display. Press Esc to restore the previous size."),
             ("Customize ticks", "Choose Classic under Tick Style to give all unnumbered ticks the same length. Under Tick Contrast, Automatic picks one color for each ruler. Automatic (Local) follows the brightness under individual ticks, border segments, and letters. Both Automatic modes use Screen Recording access."),
             ("Measure and copy", "Ticks and presets use macOS points. The center readout also shows backing pixels on Retina displays when there is room. Use Copy in the Ruler menu to copy dimensions in either unit."),
             ("Manage rulers", "Right-click or Control-click a ruler to open its menu. Command-N duplicates the active ruler. Double-click a ruler or press Command-W to close it."),

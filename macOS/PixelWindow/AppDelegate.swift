@@ -21,7 +21,7 @@ private struct RulerSession: Codable {
 
 @main
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private let defaults: UserDefaults
     private static let rulerColorKey = "rulerColor"
     private static let dockIconKey = "dockIcon"
@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let automaticContrastKey = "automaticContrastMode"
     private static let resumeAutomaticKey = "resumeAutomaticAfterScreenRecordingAccess"
     private static let rulerSessionKey = "rulerSession"
+    private static let opacityMenuIdentifier = NSUserInterfaceItemIdentifier("rulerOpacity")
     private static let contrastLog = Logger(subsystem: "local.pixelwindow", category: "Automatic Contrast")
     private var manualContrast: TickContrast
     private var tickStyle: RulerTickStyle
@@ -114,7 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             height: size.height
         )
         let savedColor = defaults.string(forKey: Self.rulerColorKey).flatMap(RulerColor.init(rawValue:))
-        openRuler(frame: frame, opacity: source?.opacity ?? 0.4, color: source?.color ?? savedColor ?? .orange)
+        openRuler(frame: frame, opacity: source?.opacity ?? RulerWindowController.defaultOpacity,
+                  color: source?.color ?? savedColor ?? .orange)
     }
 
     private func restoreRulers() {
@@ -129,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 RulerGeometry.isValidFrame(frame) ? RulerGeometry.reachableFrame(frame, in: workAreas) : nil
             }
             let ruler = openRuler(frame: RulerGeometry.reachableFrame(state.frame, in: workAreas),
-                                  opacity: min(1, max(0.08, state.opacity)), color: state.color,
+                                  opacity: state.opacity, color: state.color,
                                   keepsOnTop: state.keepsOnTop, frameBeforeFullScreen: previousFrame)
             if index == session.activeRulerIndex { restoredActiveRuler = ruler }
         }
@@ -404,10 +406,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func addRulerCommands(to menu: NSMenu, for ruler: RulerWindowController?) {
+        menu.delegate = self
         let fullScreen = command("Full Screen", #selector(toggleFullScreen(_:)), key: ruler == nil ? "f" : "", ruler: ruler)
         fullScreen.keyEquivalentModifierMask = [.command, .control]
         menu.addItem(fullScreen)
         menu.addItem(command("Keep On Top", #selector(toggleKeepOnTop(_:)), ruler: ruler))
+
+        let opacityMenu = NSMenu(title: "Opacity")
+        for percent in [10, 25, 50, 75, 100] {
+            let item = command("\(percent)%", #selector(selectOpacity(_:)), ruler: ruler)
+            item.tag = percent
+            opacityMenu.addItem(item)
+        }
+        opacityMenu.addItem(.separator())
+        let defaultPercent = Int((RulerWindowController.defaultOpacity * 100).rounded())
+        opacityMenu.addItem(command("Reset to Default (\(defaultPercent)%)", #selector(resetOpacity(_:)), ruler: ruler))
+        let opacityItem = addMenu(opacityMenu, to: menu)
+        opacityItem.identifier = Self.opacityMenuIdentifier
+        opacityItem.representedObject = ruler
 
         let colorMenu = NSMenu(title: "Color")
         for color in RulerColor.allCases {
@@ -451,10 +467,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         addMenu(copy, to: menu)
     }
 
-    private func addMenu(_ submenu: NSMenu, to parent: NSMenu) {
+    @discardableResult
+    private func addMenu(_ submenu: NSMenu, to parent: NSMenu) -> NSMenuItem {
         let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
         item.submenu = submenu
         parent.addItem(item)
+        return item
     }
 
     private func command(_ title: String, _ action: Selector, key: String = "",
@@ -469,6 +487,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         (item.representedObject as? RulerWindowController) ?? activeRuler ?? rulers.last
     }
 
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let item = menu.items.first(where: { $0.identifier == Self.opacityMenuIdentifier }) else { return }
+        item.title = targetRuler(for: item).map { "Opacity \($0.opacityPercent)%" } ?? "Opacity"
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         let ruler = targetRuler(for: menuItem)
         switch menuItem.action {
@@ -479,6 +502,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             menuItem.title = ruler?.fullScreenMenuTitle ?? "Full Screen"
         case #selector(toggleKeepOnTop(_:)):
             menuItem.state = ruler?.keepsOnTop == true ? .on : .off
+        case #selector(selectOpacity(_:)):
+            menuItem.state = ruler?.opacityPercent == menuItem.tag ? .on : .off
+        case #selector(resetOpacity(_:)):
+            break
         case #selector(selectColor(_:)):
             let isSelected = ruler.map { $0.color.rawValue == menuItem.identifier?.rawValue } ?? false
             menuItem.state = isSelected ? .on : .off
@@ -552,6 +579,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func toggleKeepOnTop(_ sender: NSMenuItem) {
         targetRuler(for: sender)?.toggleKeepOnTop()
+    }
+
+    @objc private func selectOpacity(_ sender: NSMenuItem) {
+        targetRuler(for: sender)?.setOpacity(CGFloat(sender.tag) / 100)
+    }
+
+    @objc private func resetOpacity(_ sender: NSMenuItem) {
+        targetRuler(for: sender)?.setOpacity(RulerWindowController.defaultOpacity)
     }
 
     @objc private func selectColor(_ sender: NSMenuItem) {

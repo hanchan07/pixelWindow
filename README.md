@@ -2,6 +2,14 @@
 
 PixelWindow is a translucent desktop ruler originally created by Christian Cantrell as an Adobe AIR app. The native macOS port uses Swift and AppKit. A native Windows port is planned. The original Adobe AIR source is in `originalActionScript/`, and the macOS project is in `macOS/`.
 
+## Download PixelWindow 2.0
+
+Download [PixelWindow for macOS](releases/PixelWindow-macos-universal.zip) and its [SHA-256 checksum](releases/PixelWindow-macos-universal.zip.sha256). The app supports Apple silicon and Intel Macs running macOS 14 or later. Unzip the archive and move **PixelWindow.app** to Applications.
+
+The download is ad hoc signed. macOS may require you to approve the app in **System Settings → Privacy & Security** on first launch. Automatic tick contrast uses a separate macOS Screen Recording permission.
+
+To verify the download from a local clone, run `cd releases && shasum -a 256 -c PixelWindow-macos-universal.zip.sha256`.
+
 ## Build and run
 
 The app targets macOS 14 or later. Open `macOS/PixelWindow.xcodeproj` in Xcode, select the **PixelWindow** scheme, and press Command-R. Swift 6 requires Xcode 16 or later.

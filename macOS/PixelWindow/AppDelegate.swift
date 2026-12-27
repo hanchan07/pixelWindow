@@ -2,17 +2,26 @@ import AppKit
 import OSLog
 import ScreenCaptureKit
 
+private enum DockIcon: String, CaseIterable {
+    case orange, purple
+
+    var title: String { rawValue.capitalized }
+    var resourceName: String { self == .orange ? "PixelWindowOrange" : "PixelWindowPurple" }
+}
+
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let defaults: UserDefaults
     private static let rulerColorKey = "rulerColor"
+    private static let dockIconKey = "dockIcon"
     private static let tickStyleKey = "tickStyle"
     private static let contrastKey = "tickContrast"
     private static let resumeAutomaticKey = "resumeAutomaticAfterScreenRecordingAccess"
     private static let contrastLog = Logger(subsystem: "local.pixelwindow", category: "Automatic Contrast")
     private var manualContrast: TickContrast
     private var tickStyle: RulerTickStyle
+    private var dockIcon: DockIcon = .orange
     private var waitingForScreenRecording: TickContrast?
     private var automaticMode: TickContrast?
     private var automaticActive = false
@@ -40,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
+        let savedIcon = defaults.string(forKey: Self.dockIconKey).flatMap(DockIcon.init(rawValue:))
+        applyDockIcon(savedIcon ?? .orange)
         newRuler(from: nil)
         NSApp.activate()
         let savedMode = defaults.string(forKey: Self.resumeAutomaticKey).flatMap(TickContrast.init(rawValue:))
@@ -280,7 +291,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func installMainMenu() {
         let bar = NSMenu()
         let app = NSMenu(title: "PixelWindow")
-        app.addItem(withTitle: "About PixelWindow", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(command("About PixelWindow", #selector(showAbout(_:))))
+        let iconMenu = NSMenu(title: "Dock Icon")
+        for icon in DockIcon.allCases {
+            let item = command(icon.title, #selector(selectDockIcon(_:)))
+            item.identifier = NSUserInterfaceItemIdentifier(icon.rawValue)
+            iconMenu.addItem(item)
+        }
+        addMenu(iconMenu, to: app)
         app.addItem(.separator())
         app.addItem(withTitle: "Hide PixelWindow", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(.separator())
@@ -388,6 +406,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         let ruler = targetRuler(for: menuItem)
         switch menuItem.action {
+        case #selector(selectDockIcon(_:)):
+            menuItem.state = dockIcon.rawValue == menuItem.identifier?.rawValue ? .on : .off
+            return true
         case #selector(toggleFullScreen(_:)):
             menuItem.title = ruler?.fullScreenMenuTitle ?? "Full Screen"
         case #selector(toggleKeepOnTop(_:)):
@@ -420,6 +441,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return true
         }
         return ruler != nil
+    }
+
+    private func applyDockIcon(_ icon: DockIcon) {
+        guard let url = Bundle.main.url(forResource: icon.resourceName, withExtension: "icns"),
+              let image = NSImage(contentsOf: url) else { return }
+        NSApp.applicationIconImage = image
+        dockIcon = icon
+    }
+
+    @objc private func selectDockIcon(_ sender: NSMenuItem) {
+        guard let identifier = sender.identifier, let icon = DockIcon(rawValue: identifier.rawValue) else { return }
+        applyDockIcon(icon)
+        defaults.set(dockIcon.rawValue, forKey: Self.dockIconKey)
+    }
+
+    @objc private func showAbout(_ sender: NSMenuItem) {
+        if let image = NSApp.applicationIconImage {
+            NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: image])
+        } else {
+            NSApp.orderFrontStandardAboutPanel(sender)
+        }
     }
 
     @objc private func showNewRuler(_ sender: NSMenuItem) {

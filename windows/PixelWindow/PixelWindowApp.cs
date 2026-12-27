@@ -167,7 +167,7 @@ internal sealed class PixelWindowApp : Application
     }
 
     private sealed record SampleRequest(RulerWindow Ruler, PixelRect Frame, PixelRect Hud, RulerColor Color, double Opacity);
-    private sealed record SampleResult(SampleRequest Target, CapturedArea[] Frame, CapturedArea[] Readout);
+    private sealed record SampleResult(SampleRequest Target, Backdrop? Frame, Backdrop? Readout);
 
     private bool ShowingAppCommands => helpWindow?.IsVisible == true || aboutWindow?.IsVisible == true
         || rulers.Any(ruler => ruler.MenuOpen);
@@ -186,10 +186,12 @@ internal sealed class PixelWindowApp : Application
         try
         {
             PixelRect[] displays = DisplayAreas;
+            PixelRect[] foreground = requests.SelectMany(request => request.Ruler.CaptureExclusions(request.Frame))
+                .Concat(requests.Where(request => !request.Hud.IsEmpty).Select(request => request.Hud.Inflate(1))).ToArray();
             SampleResult[] results = await Task.Run(() => requests.Select(request => new SampleResult(request,
-                ScreenSampler.Read(Backdrop.CaptureRegions(request.Frame, displays)),
-                mode == ContrastMode.LocalAutomatic
-                    ? ScreenSampler.Read(Backdrop.CaptureRegions(request.Hud, displays)) : [])).ToArray());
+                CaptureBackdrop(request.Frame, displays, foreground),
+                mode == ContrastMode.LocalAutomatic && !request.Hud.IsEmpty
+                    ? CaptureBackdrop(request.Hud.Inflate(6), displays, foreground) : null)).ToArray());
             if (quitting || Settings.Contrast != mode || ShowingAppCommands) return;
             foreach (SampleResult result in results)
             {
@@ -198,14 +200,17 @@ internal sealed class PixelWindowApp : Application
                 if (!rulers.Contains(ruler) || !ruler.IsVisible || ruler.WindowState == WindowState.Minimized
                     || ruler.MenuOpen || ruler.Frame != captured.Frame
                     || ruler.RulerColor != captured.Color || ruler.RulerOpacity != captured.Opacity) continue;
-                Backdrop? background = result.Frame.Length == 0 ? null :
-                    new Backdrop(result.Frame, RulerOptions.Fill(captured.Color), captured.Opacity);
-                Backdrop? hud = result.Readout.Length == 0 || ruler.Readout?.Frame != captured.Hud ? null :
-                    new Backdrop(result.Readout, default, 0);
-                ruler.ApplyContrast(background, hud);
+                Backdrop? hud = ruler.Readout?.Frame == captured.Hud ? result.Readout : null;
+                ruler.ApplyContrast(result.Frame, hud);
             }
         }
         finally { captureInProgress = false; }
+    }
+
+    private static Backdrop? CaptureBackdrop(PixelRect frame, PixelRect[] displays, PixelRect[] foreground)
+    {
+        CapturedArea[] samples = ScreenSampler.Read(Backdrop.CaptureRegions(frame, displays));
+        return samples.Length == 0 ? null : new Backdrop(samples, foreground);
     }
 
     private void SetContrast(ContrastMode mode)

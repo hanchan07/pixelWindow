@@ -33,13 +33,13 @@ dotnet publish windows/PixelWindow -c Release -r win-x64 --self-contained true -
 | Fill the display or restore the previous frame | Ctrl+Alt+F or Escape |
 | Save open rulers and quit | Ctrl+Q |
 
-Ruler dimensions use Windows device-independent pixels (DIP). The center readout and **Copy** menu provide physical pixels on scaled displays. Ticks and borders are one physical pixel wide. **Automatic** selects a single ink color per ruler, and **Automatic (Local)** resolves individual marks and letters across light and dark areas. Automatic modes sample visible ruler regions locally in memory. When a sample is unavailable, the ruler uses the last manual contrast setting.
+Ruler dimensions use Windows device-independent pixels (DIP). The center readout and **Copy** menu provide physical pixels on scaled displays. Ticks and borders are one physical pixel wide. **Automatic** selects a single ink color per ruler, and **Automatic (Local)** resolves individual marks and letters across light and dark areas. Both modes read the displayed background color around ticks and labels. The samples stay in memory, and brief capture gaps keep the last good colors. If capture stays unavailable, the ruler uses the last manual contrast setting.
 
 Window and notification-area icons follow the active ruler by default. Choose any fixed color in **Window Icon**. The executable icon is orange.
 
 ## Verify on Windows
 
 - Move a translucent ruler across 100% and 150% displays and compare its DIP and physical pixel readouts. Check all four Ctrl-arrow anchors and the Shift increment.
-- Try both Automatic modes over a split light and dark background. Move the ruler and check that the sampled colors follow the background. Repeat across two displays.
+- Leave a ruler still over a uniform dark or light background for several seconds and check that both Automatic modes settle on steady colors. Then move it across a split light and dark background and check that Local changes each side separately. Repeat across two displays.
 - Set up two rulers with different opacity, dimensions, colors, and Keep On Top settings. Quit with Ctrl+Q and reopen. Disconnect a display and check that its saved ruler remains reachable.
 - Check the compact readout at small sizes, the notification-area menu, and all six window icons. Test each architecture before publishing a Windows release.

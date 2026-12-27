@@ -4,25 +4,24 @@ using System.Linq;
 
 namespace PixelWindow;
 
-internal sealed record CapturedArea(PixelRect Area, int Width, int Height, byte[] Bgra);
+internal sealed record CapturedArea(PixelRect Area, int Width, int Height, byte[] Bgra)
+{
+    public static int SampleCoordinate(int index, int count, int length) => (int)(((2L * index + 1) * length) / (2L * count));
+}
 
 internal sealed class Backdrop
 {
-    private readonly CapturedArea[] samples;
-    private readonly double[] red = new double[256];
-    private readonly double[] green = new double[256];
-    private readonly double[] blue = new double[256];
-
-    public Backdrop(CapturedArea[] samples, Rgb tint, double opacity)
+    private sealed record Sample(CapturedArea Image, int[]? CleanPixels)
     {
-        this.samples = samples;
-        for (int value = 0; value < 256; ++value)
-        {
-            double background = value * (1 - opacity) / 255;
-            red[value] = 0.2126 * Linear(background + tint.Red * opacity / 255);
-            green[value] = 0.7152 * Linear(background + tint.Green * opacity / 255);
-            blue[value] = 0.0722 * Linear(background + tint.Blue * opacity / 255);
-        }
+        public PixelRect Area => Image.Area;
+    }
+
+    private readonly Sample[] samples;
+    private static readonly double[] LinearValues = Enumerable.Range(0, 256).Select(value => Linear(value / 255.0)).ToArray();
+
+    public Backdrop(CapturedArea[] samples, IReadOnlyList<PixelRect> foreground)
+    {
+        this.samples = samples.Select(image => new Sample(image, NearestCleanPixels(image, foreground))).ToArray();
     }
 
     public static PixelRect[] CaptureRegions(PixelRect frame, IEnumerable<PixelRect> screens) =>
@@ -30,57 +29,121 @@ internal sealed class Backdrop
 
     public Ink? UniformTone(PixelRect frame, Ink? previous)
     {
-        CapturedArea? sample = FindSample(frame);
+        Sample? sample = FindSample(frame);
         if (sample is null) return null;
         PixelRect area = sample.Area.Intersect(frame);
         double inset = Math.Min(5, Math.Min(area.Width, area.Height) / 4.0);
         double left = area.X + inset, right = area.Right - inset;
         double top = area.Y + inset, bottom = area.Bottom - inset;
         Span<double> values = stackalloc double[28];
+        int count = 0;
         for (int i = 0; i < 7; ++i)
         {
             double fraction = (i + 1) / 8.0;
             double x = left + fraction * (right - left), y = top + fraction * (bottom - top);
-            values[i * 4] = Luminance(sample, x, top);
-            values[i * 4 + 1] = Luminance(sample, x, bottom);
-            values[i * 4 + 2] = Luminance(sample, left, y);
-            values[i * 4 + 3] = Luminance(sample, right, y);
+            AddLuminance(sample, x, top, values, ref count);
+            AddLuminance(sample, x, bottom, values, ref count);
+            AddLuminance(sample, left, y, values, ref count);
+            AddLuminance(sample, right, y, values, ref count);
         }
-        return Classify(values, previous);
+        return count == 0 ? null : Classify(values[..count], previous);
     }
 
-    public Ink? LocalTone(PixelRect rectangle)
+    public Ink? LocalTone(PixelRect rectangle, Ink? previous = null)
     {
-        CapturedArea? sample = FindSample(rectangle);
+        Sample? sample = FindSample(rectangle);
         if (sample is null) return null;
         PixelRect area = sample.Area.Intersect(rectangle);
         Span<double> values = stackalloc double[9];
+        int count = 0;
         for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 3; ++x)
-            values[y * 3 + x] = Luminance(sample, area.X + (0.2 + x * 0.3) * area.Width,
-                area.Y + (0.2 + y * 0.3) * area.Height);
-        return Classify(values, null);
+            AddLuminance(sample, area.X + (0.2 + x * 0.3) * area.Width,
+                area.Y + (0.2 + y * 0.3) * area.Height, values, ref count);
+        return count == 0 ? null : Classify(values[..count], previous);
     }
 
-    private CapturedArea? FindSample(PixelRect rectangle)
+    private Sample? FindSample(PixelRect rectangle)
     {
-        CapturedArea? best = null;
+        Sample? best = null;
         long largest = 0;
-        foreach (CapturedArea sample in samples)
+        foreach (Sample sample in samples)
         {
+            if (sample.CleanPixels is { } mask && mask[0] < 0) continue;
             long area = sample.Area.Intersect(rectangle).Area;
             if (area > largest) (largest, best) = (area, sample);
         }
         return best;
     }
 
-    private double Luminance(CapturedArea sample, double x, double y)
+    private static void AddLuminance(Sample sample, double x, double y, Span<double> values, ref int count)
     {
-        int column = Math.Clamp((int)((x - sample.Area.X) / sample.Area.Width * sample.Width), 0, sample.Width - 1);
-        int row = Math.Clamp((int)((y - sample.Area.Y) / sample.Area.Height * sample.Height), 0, sample.Height - 1);
-        int offset = (row * sample.Width + column) * 4;
-        return blue[sample.Bgra[offset]] + green[sample.Bgra[offset + 1]] + red[sample.Bgra[offset + 2]];
+        CapturedArea image = sample.Image;
+        int column = Math.Clamp((int)((x - image.Area.X) / image.Area.Width * image.Width), 0, image.Width - 1);
+        int row = Math.Clamp((int)((y - image.Area.Y) / image.Area.Height * image.Height), 0, image.Height - 1);
+        int index = row * image.Width + column;
+        if (sample.CleanPixels is { } nearest) index = nearest[index];
+        if (index < 0) return;
+        int offset = index * 4;
+        values[count++] = 0.0722 * LinearValues[image.Bgra[offset]]
+            + 0.7152 * LinearValues[image.Bgra[offset + 1]] + 0.2126 * LinearValues[image.Bgra[offset + 2]];
     }
+
+    private static int[]? NearestCleanPixels(CapturedArea image, IReadOnlyList<PixelRect> foreground)
+    {
+        int[]? nearest = null;
+        foreach (PixelRect rect in foreground)
+        {
+            PixelRect overlap = image.Area.Intersect(rect);
+            if (overlap.IsEmpty) continue;
+            nearest ??= new int[image.Width * image.Height];
+            int left = Math.Max(0, GridIndex(overlap.X - image.Area.X, image.Area.Width, image.Width) - 1);
+            int right = Math.Min(image.Width - 1, GridIndex(overlap.Right - 1 - image.Area.X, image.Area.Width, image.Width) + 1);
+            int top = Math.Max(0, GridIndex(overlap.Y - image.Area.Y, image.Area.Height, image.Height) - 1);
+            int bottom = Math.Min(image.Height - 1, GridIndex(overlap.Bottom - 1 - image.Area.Y, image.Area.Height, image.Height) + 1);
+            for (int row = top; row <= bottom; ++row)
+            {
+                int y = image.Area.Y + CapturedArea.SampleCoordinate(row, image.Height, image.Area.Height);
+                if (y < overlap.Y || y >= overlap.Bottom) continue;
+                for (int column = left; column <= right; ++column)
+                {
+                    int x = image.Area.X + CapturedArea.SampleCoordinate(column, image.Width, image.Area.Width);
+                    if (x >= overlap.X && x < overlap.Right) nearest[row * image.Width + column] = -1;
+                }
+            }
+        }
+        if (nearest is null) return null;
+
+        // Spread the closest available color into masked cells on this display only.
+        int[] queue = new int[nearest.Length];
+        int count = 0;
+        for (int i = 0; i < nearest.Length; ++i)
+        {
+            if (nearest[i] < 0) continue;
+            nearest[i] = i;
+            queue[count++] = i;
+        }
+        for (int head = 0; head < count; ++head)
+        {
+            int position = queue[head];
+            int x = position % image.Width;
+            int clean = nearest[position];
+            if (position >= image.Width) Visit(position - image.Width, clean);
+            if (position < nearest.Length - image.Width) Visit(position + image.Width, clean);
+            if (x > 0) Visit(position - 1, clean);
+            if (x + 1 < image.Width) Visit(position + 1, clean);
+        }
+        return nearest;
+
+        void Visit(int adjacent, int clean)
+        {
+            if (nearest[adjacent] >= 0) return;
+            nearest[adjacent] = clean;
+            queue[count++] = adjacent;
+        }
+    }
+
+    private static int GridIndex(int position, int length, int count) => (int)((long)position * count / length);
 
     private static Ink Classify(Span<double> values, Ink? previous)
     {

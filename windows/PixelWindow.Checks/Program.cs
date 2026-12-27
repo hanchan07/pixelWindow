@@ -37,15 +37,56 @@ static CapturedArea Flat(PixelRect area, byte shade)
     return new(area, 16, 16, bytes);
 }
 
-var backdrop = new Backdrop([Flat(crops[0], 20), Flat(crops[1], 240)], default, 0);
+var backdrop = new Backdrop([Flat(crops[0], 20), Flat(crops[1], 240)], []);
 Expect(backdrop.LocalTone(new PixelRect(-80, 200, 5, 5)) == Ink.White, "White over dark content on the left display");
 Expect(backdrop.LocalTone(new PixelRect(80, 200, 5, 5)) == Ink.Black, "Black over light content on the right display");
 Expect(backdrop.LocalTone(new PixelRect(-1, 200, 5, 5)) == Ink.Black, "A mark at the boundary follows its larger intersection");
 Expect(backdrop.LocalTone(new PixelRect(300, 200, 5, 5)) is null, "Outside capture uses fallback");
 Expect(backdrop.UniformTone(ruler, null) == Ink.Black, "Uniform mode chooses one tone from the larger intersection");
-var mid = new Backdrop([Flat(crops[1], 144)], default, 0);
+var mid = new Backdrop([Flat(crops[1], 144)], []);
 Expect(mid.UniformTone(crops[1], Ink.White) == Ink.White && mid.UniformTone(crops[1], Ink.Black) == Ink.Black,
     "Uniform contrast keeps the previous tone near the cutoff");
+Expect(mid.LocalTone(crops[1], Ink.White) == Ink.White && mid.LocalTone(crops[1], Ink.Black) == Ink.Black,
+    "Local contrast keeps each previous tone near the cutoff");
+
+static CapturedArea CompositedFrame(PixelRect area, int width, int height, Func<int, int, byte> background,
+    PixelRect[] ink, byte inkShade)
+{
+    byte[] bytes = new byte[width * height * 4];
+    for (int row = 0; row < height; ++row)
+    for (int column = 0; column < width; ++column)
+    {
+        int x = area.X + CapturedArea.SampleCoordinate(column, width, area.Width);
+        int y = area.Y + CapturedArea.SampleCoordinate(row, height, area.Height);
+        byte shade = ink.Any(rect => x >= rect.X && x < rect.Right && y >= rect.Y && y < rect.Bottom)
+            ? inkShade : background(x, y);
+        int offset = (row * width + column) * 4;
+        bytes[offset] = bytes[offset + 1] = bytes[offset + 2] = shade;
+    }
+    return new(area, width, height, bytes);
+}
+
+var square = new PixelRect(0, 0, 100, 100);
+PixelRect[] edges = [new(0, 4, 100, 4), new(0, 94, 100, 4), new(4, 0, 4, 100), new(94, 0, 4, 100)];
+var blackInk = CompositedFrame(square, 100, 100, (_, _) => 90, edges, 0);
+var whiteInk = CompositedFrame(square, 100, 100, (_, _) => 90, edges, 255);
+Expect(new Backdrop([blackInk], []).UniformTone(square, null) == Ink.White
+    && new Backdrop([whiteInk], []).UniformTone(square, null) == Ink.Black,
+    "Reading the ruler's rendered ink reproduces the feedback loop");
+Expect(new Backdrop([blackInk], edges).UniformTone(square, null) == Ink.White
+    && new Backdrop([whiteInk], edges).UniformTone(square, Ink.White) == Ink.White,
+    "Masked uniform sampling sees the same dark background with either rendered ink");
+
+PixelRect[] marks = [new(18, 35, 5, 25), new(77, 35, 4, 25)];
+foreach (byte ink in new byte[] { 0, 255 })
+{
+    var composite = CompositedFrame(square, 61, 61, (x, _) => x < 50 ? (byte)72 : (byte)232, marks, ink);
+    var masked = new Backdrop([composite], marks);
+    Expect(masked.LocalTone(marks[0], Ink.Black) == Ink.White && masked.LocalTone(marks[1], Ink.White) == Ink.Black,
+        "Local contrast follows the dark/light split regardless of previous ink, including with downsampling");
+}
+Expect(new Backdrop([whiteInk], [square]).UniformTone(square, null) is null,
+    "A fully masked region cannot contribute an ink choice");
 
 string directory = Path.Combine(Path.GetTempPath(), "PixelWindowChecks-" + Guid.NewGuid().ToString("N"));
 string file = Path.Combine(directory, "settings.json");

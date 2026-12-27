@@ -83,6 +83,7 @@ internal static class ScreenSampler
 {
     private const int MaximumSampleSize = 256;
     private const uint SourceCopy = 0x00CC0020;
+    private const uint CaptureLayeredWindows = 0x40000000;
 
     public static CapturedArea[] Read(IReadOnlyList<PixelRect> regions)
     {
@@ -95,8 +96,6 @@ internal static class ScreenSampler
             if (memory == 0) return [];
             try
             {
-                SetStretchBltMode(memory, 4); // HALFTONE
-                SetBrushOrgEx(memory, 0, 0, 0);
                 foreach (PixelRect area in regions)
                 {
                     if (!area.IsEmpty && ReadArea(screen, memory, area) is { } sample) frames.Add(sample);
@@ -110,12 +109,13 @@ internal static class ScreenSampler
 
     private static CapturedArea? ReadArea(nint screen, nint memory, PixelRect area)
     {
+        if (area.Area > 80_000_000) return null;
         double scale = Math.Min(1, MaximumSampleSize / (double)Math.Max(area.Width, area.Height));
         int width = Math.Max(1, RulerGeometry.Pixels(area.Width, scale));
         int height = Math.Max(1, RulerGeometry.Pixels(area.Height, scale));
         var header = new BitmapInfo
         {
-            Size = (uint)Marshal.SizeOf<BitmapInfo>(), Width = width, Height = -height, Planes = 1, BitCount = 32,
+            Size = (uint)Marshal.SizeOf<BitmapInfo>(), Width = area.Width, Height = -area.Height, Planes = 1, BitCount = 32,
         };
         nint bitmap = CreateDIBSection(memory, ref header, 0, out nint bits, 0, 0);
         if (bitmap == 0) return null;
@@ -126,12 +126,30 @@ internal static class ScreenSampler
             if (previous == 0 || previous == -1) return null;
             try
             {
-                // CAPTUREBLT would include the layered ruler windows in the sample.
-                if (!StretchBlt(memory, 0, 0, width, height, screen, area.X, area.Y, area.Width, area.Height, SourceCopy))
+                // Read the actual composited fill color. Mask the ruler's ink before classifying it.
+                if (!BitBlt(memory, 0, 0, area.Width, area.Height, screen, area.X, area.Y, SourceCopy | CaptureLayeredWindows))
                     return null;
                 if (!GdiFlush()) return null;
                 byte[] buffer = new byte[width * height * 4];
-                Marshal.Copy(bits, buffer, 0, buffer.Length);
+                if (width == area.Width && height == area.Height)
+                    Marshal.Copy(bits, buffer, 0, buffer.Length);
+                else
+                {
+                    // Point sampling keeps foreground ink from bleeding into nearby clean samples.
+                    for (int row = 0; row < height; ++row)
+                    {
+                        int sourceRow = CapturedArea.SampleCoordinate(row, height, area.Height);
+                        for (int column = 0; column < width; ++column)
+                        {
+                            int sourceColumn = CapturedArea.SampleCoordinate(column, width, area.Width);
+                            int pixel = Marshal.ReadInt32(bits, (sourceRow * area.Width + sourceColumn) * 4);
+                            int offset = (row * width + column) * 4;
+                            buffer[offset] = (byte)pixel;
+                            buffer[offset + 1] = (byte)(pixel >> 8);
+                            buffer[offset + 2] = (byte)(pixel >> 16);
+                        }
+                    }
+                }
                 return new CapturedArea(area, width, height, buffer);
             }
             finally { SelectObject(memory, previous); }
@@ -156,10 +174,8 @@ internal static class ScreenSampler
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint value);
     [DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint value);
-    [DllImport("gdi32.dll")] private static extern int SetStretchBltMode(nint dc, int mode);
-    [DllImport("gdi32.dll")] private static extern bool SetBrushOrgEx(nint dc, int x, int y, nint previous);
     [DllImport("gdi32.dll")] private static extern bool GdiFlush();
     [DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint dc, ref BitmapInfo info, uint usage, out nint bits, nint section, uint offset);
-    [DllImport("gdi32.dll")] private static extern bool StretchBlt(nint dest, int dx, int dy, int dw, int dh,
-        nint source, int sx, int sy, int sw, int sh, uint operation);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(nint dest, int dx, int dy, int width, int height,
+        nint source, int sx, int sy, uint operation);
 }

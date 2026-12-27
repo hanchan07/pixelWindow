@@ -64,6 +64,13 @@ internal sealed class RulerSurface : FrameworkElement
         InvalidateVisual();
     }
 
+    public IEnumerable<PixelRect> CaptureExclusions(PixelRect frame)
+    {
+        Layout geometry = GetLayout();
+        foreach (Mark mark in geometry.Marks) yield return mark.Rect.Offset(frame.X, frame.Y).Inflate(1);
+        foreach (Label label in geometry.Labels) yield return label.Bounds.Offset(frame.X, frame.Y).Inflate(2);
+    }
+
     protected override void OnRender(DrawingContext drawing)
     {
         base.OnRender(drawing);
@@ -115,7 +122,10 @@ internal sealed class RulerSurface : FrameworkElement
         var colors = new Ink[geometry.Marks.Count + geometry.Labels.Sum(label => label.Text.Length)];
         int index = 0;
         foreach (Mark mark in geometry.Marks)
-            colors[index++] = backdrop!.LocalTone(mark.Rect.Offset(frame.X, frame.Y).Inflate(2)) ?? tickInk;
+        {
+            Ink? previous = resolved?[index];
+            colors[index++] = backdrop!.LocalTone(mark.Rect.Offset(frame.X, frame.Y).Inflate(2), previous) ?? previous ?? tickInk;
+        }
         foreach (Label label in geometry.Labels)
         {
             for (int i = 0; i < label.Text.Length; ++i)
@@ -123,7 +133,8 @@ internal sealed class RulerSurface : FrameworkElement
                 int left = label.Bounds.X + label.Bounds.Width * i / label.Text.Length;
                 int right = label.Bounds.X + label.Bounds.Width * (i + 1) / label.Text.Length;
                 var rect = new PixelRect(frame.X + left, frame.Y + label.Bounds.Y, Math.Max(1, right - left), label.Bounds.Height);
-                colors[index++] = char.IsWhiteSpace(label.Text[i]) ? textInk : backdrop!.LocalTone(rect) ?? textInk;
+                Ink? previous = resolved?[index];
+                colors[index++] = char.IsWhiteSpace(label.Text[i]) ? textInk : backdrop!.LocalTone(rect, previous) ?? previous ?? textInk;
             }
         }
         return colors;

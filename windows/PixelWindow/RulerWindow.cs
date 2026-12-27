@@ -21,6 +21,8 @@ internal sealed class RulerWindow : Window
     private PixelRect lastNormalFrame;
     private Drag? drag;
     private Ink? previousTone;
+    private Ink? previousReadoutTone;
+    private int missedSamples;
     private (Key Key, ModifierKeys Flags, int Dpi, double Fraction)? previousStep;
     private nint handle;
     private bool updatingFrame;
@@ -124,26 +126,42 @@ internal sealed class RulerWindow : Window
     public void ApplyContrast(Backdrop? background, Backdrop? compactBackground)
     {
         ContrastMode mode = App.Settings.Contrast;
-        if (background is null || !RulerOptions.UsesCapture(mode))
+        if (!RulerOptions.UsesCapture(mode))
         {
             RefreshContrast();
             return;
         }
+        Ink? sample = background?.UniformTone(Frame, previousTone);
+        if (sample is not { } tone)
+        {
+            // An occasional missing frame should not pulse back to the manual colors.
+            if (!UsesAutomaticContrast || ++missedSamples >= 5) RefreshContrast();
+            return;
+        }
+        missedSamples = 0;
         UsesAutomaticContrast = true;
-        Ink tone = background.UniformTone(Frame, previousTone) ?? previousTone ?? Ink.Black;
         previousTone = tone;
         surface.SetContrast(tone, tone, mode == ContrastMode.LocalAutomatic ? background : null);
         if (Readout is { } hud)
-            hud.SetText(UnitsLabel, compactBackground?.LocalTone(hud.Frame) ?? tone);
+        {
+            previousReadoutTone = mode == ContrastMode.LocalAutomatic
+                ? compactBackground?.LocalTone(hud.Frame, previousReadoutTone) ?? previousReadoutTone ?? tone : tone;
+            hud.SetText(UnitsLabel, previousReadoutTone);
+        }
     }
 
     public void RefreshContrast()
     {
         UsesAutomaticContrast = false;
         previousTone = null;
+        previousReadoutTone = null;
+        missedSamples = 0;
         surface.SetContrast(RulerOptions.ManualInk(App.Settings.ManualContrast), Ink.Black, null);
         Readout?.SetText(UnitsLabel, Ink.Black);
     }
+
+    public System.Collections.Generic.IEnumerable<PixelRect> CaptureExclusions(PixelRect frame) =>
+        surface.CaptureExclusions(frame);
 
     public void GeometryChanged()
     {
@@ -217,6 +235,7 @@ internal sealed class RulerWindow : Window
     {
         Readout?.Close();
         Readout = null;
+        previousReadoutTone = null;
     }
 
     public RulerSnapshot Snapshot() => new(new RulerPlacement(Frame, Dpi), RulerColor, RulerOpacity, Topmost, beforeFullScreen);

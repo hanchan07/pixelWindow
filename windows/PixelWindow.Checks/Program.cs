@@ -1,0 +1,71 @@
+using PixelWindow;
+
+static void Expect(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}
+
+var frame = new PixelRect(300, 100, 250, 170);
+Expect(RulerGeometry.Drag(frame, Edge.Left, -1, 0, 15) == new PixelRect(299, 100, 251, 170), "Left expansion anchors the right edge");
+Expect(RulerGeometry.Drag(frame, Edge.Right, 1, 0, 15) == new PixelRect(300, 100, 251, 170), "Right expansion anchors the left edge");
+Expect(RulerGeometry.Drag(frame, Edge.Top, 0, -5, 15) == new PixelRect(300, 95, 250, 175), "Top expansion anchors the bottom edge");
+Expect(RulerGeometry.Drag(frame, Edge.Bottom, 0, 5, 15) == new PixelRect(300, 100, 250, 175), "Bottom expansion anchors the top edge");
+Expect(RulerGeometry.Drag(frame, Edge.Left | Edge.Top, 1000, 1000, 15) == new PixelRect(535, 255, 15, 15), "Corner resize respects the minimum");
+Expect(RulerGeometry.Drag(frame, Edge.None, -1, 5, 15) == frame.Offset(-1, 5), "Arrow movement preserves the size");
+Expect(RulerGeometry.HitTest(2, 14, 15, 15) == (Edge.Left | Edge.Bottom), "Small rulers keep all grips reachable");
+Expect(RulerGeometry.Dips(RulerGeometry.Pixels(300, 1.25), 1.25) == 300, "DPI mapping at 125 percent");
+Expect(RulerGeometry.Pixels(300, 2) == 600, "DPI mapping at 200 percent");
+Expect(RulerOptions.TickLength(TickStyle.Classic, 10) == RulerOptions.TickLength(TickStyle.Classic, 15), "Classic unnumbered ticks share a length");
+Expect(RulerOptions.TickLength(TickStyle.Standard, 10) > RulerOptions.TickLength(TickStyle.Standard, 15), "Standard ticks distinguish tens");
+Expect(RulerOptions.IconFor(RulerColor.Classic) == RulerIcon.Purple, "Classic follows the purple icon");
+Expect(RulerOptions.SizePresets[^1] == ("4K (UHD) · 3840 × 2160", 3840, 2160), "UHD preset dimensions");
+
+var left = new PixelRect(-800, 60, 800, 600);
+var right = new PixelRect(0, 0, 1000, 720);
+var ruler = new PixelRect(-120, 100, 320, 200);
+PixelRect[] crops = Backdrop.CaptureRegions(ruler, [left, right]);
+Expect(crops.SequenceEqual([new PixelRect(-120, 100, 120, 200), new PixelRect(0, 100, 200, 200)]), "Capture splits at the display boundary");
+Expect(RulerGeometry.Reachable(ruler, [left, right], right) == ruler, "A ruler across two connected displays stays in place");
+PixelRect returned = RulerGeometry.Reachable(frame.Offset(-5000, 0), [right], right);
+Expect(returned.Width == frame.Width && returned.Height == frame.Height && !returned.Intersect(right).IsEmpty,
+    "Reopening after a display disconnect preserves the size");
+
+static CapturedArea Flat(PixelRect area, byte shade)
+{
+    var bytes = new byte[16 * 16 * 4];
+    Array.Fill(bytes, shade);
+    return new(area, 16, 16, bytes);
+}
+
+var backdrop = new Backdrop([Flat(crops[0], 20), Flat(crops[1], 240)], default, 0);
+Expect(backdrop.LocalTone(new PixelRect(-80, 200, 5, 5)) == Ink.White, "White over dark content on the left display");
+Expect(backdrop.LocalTone(new PixelRect(80, 200, 5, 5)) == Ink.Black, "Black over light content on the right display");
+Expect(backdrop.LocalTone(new PixelRect(-1, 200, 5, 5)) == Ink.Black, "A mark at the boundary follows its larger intersection");
+Expect(backdrop.LocalTone(new PixelRect(300, 200, 5, 5)) is null, "Outside capture uses fallback");
+Expect(backdrop.UniformTone(ruler, null) == Ink.Black, "Uniform mode chooses one tone from the larger intersection");
+var mid = new Backdrop([Flat(crops[1], 144)], default, 0);
+Expect(mid.UniformTone(crops[1], Ink.White) == Ink.White && mid.UniformTone(crops[1], Ink.Black) == Ink.Black,
+    "Uniform contrast keeps the previous tone near the cutoff");
+
+string directory = Path.Combine(Path.GetTempPath(), "PixelWindowChecks-" + Guid.NewGuid().ToString("N"));
+string file = Path.Combine(directory, "settings.json");
+try
+{
+    Expect(RulerSettingsStore.Load(file).Contrast == ContrastMode.TwoTone, "Fresh settings default to Two-Tone");
+    var snapshot = new RulerSnapshot(new RulerPlacement(ruler, 144), RulerColor.Classic, 0.63, true, new RulerPlacement(frame, 96));
+    RulerSettingsStore.Save(file, new RulerSettings { Contrast = ContrastMode.LocalAutomatic, ManualContrast = ContrastMode.Light,
+        Icon = RulerIcon.Purple, TickStyle = TickStyle.Classic, ActiveRuler = 0, Rulers = [snapshot] });
+    RulerSettings saved = RulerSettingsStore.Load(file);
+    Expect(saved.Contrast == ContrastMode.LocalAutomatic && saved.ManualContrast == ContrastMode.Light,
+        "Automatic contrast and its manual fallback survive a relaunch");
+    Expect(saved.Icon == RulerIcon.Purple && saved.TickStyle == TickStyle.Classic && saved.Rulers.Single() == snapshot
+        && saved.ActiveRuler == 0, "Layout, active ruler, appearance, and full-screen restore frame round-trip");
+    File.WriteAllText(file, "incomplete preferences");
+    Expect(RulerSettingsStore.Load(file).Rulers.Count == 0, "Unreadable settings start a new session");
+}
+finally
+{
+    if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+}
+
+Console.WriteLine("Passed window geometry, DPI, presets, display contrast, and session persistence checks.");

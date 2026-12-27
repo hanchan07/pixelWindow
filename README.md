@@ -1,6 +1,6 @@
 # PixelWindow for macOS
 
-PixelWindow is a translucent desktop ruler written in Swift and AppKit. The original Adobe AIR source is in `originalActionScript/`. The macOS project is in `macOS/`.
+PixelWindow is a translucent desktop ruler originally created by Christian Cantrell as an Adobe AIR app. The native macOS port uses Swift and AppKit. A native Windows port is planned. The original Adobe AIR source is in `originalActionScript/`, and the macOS project is in `macOS/`.
 
 ## Build and run
 

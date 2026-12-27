@@ -6,16 +6,14 @@ enum RulerColor: String, CaseIterable {
     struct Palette {
         let fill: NSColor
         let ink: NSColor
-        let badge: NSColor
 
-        init(fill: NSColor, ink: NSColor, badge: NSColor) {
+        init(fill: NSColor, ink: NSColor) {
             self.fill = fill
             self.ink = ink
-            self.badge = badge
         }
 
-        init(fill: UInt32, ink: UInt32, badge: UInt32) {
-            self.init(fill: Self.sRGB(fill), ink: Self.sRGB(ink), badge: Self.sRGB(badge))
+        init(fill: UInt32, ink: UInt32) {
+            self.init(fill: Self.sRGB(fill), ink: Self.sRGB(ink))
         }
 
         private static func sRGB(_ rgb: UInt32) -> NSColor {
@@ -32,18 +30,17 @@ enum RulerColor: String, CaseIterable {
         switch self {
         case .orange:
             Palette(fill: NSColor(srgbRed: 1, green: 0.82, blue: 0.45, alpha: 1),
-                    ink: NSColor(srgbRed: 0.16, green: 0.11, blue: 0.08, alpha: 1),
-                    badge: NSColor(srgbRed: 1, green: 0.96, blue: 0.86, alpha: 1))
+                    ink: NSColor(srgbRed: 0.16, green: 0.11, blue: 0.08, alpha: 1))
         case .classic:
-            Palette(fill: 0x8597F3, ink: 0x242743, badge: 0xEEF0FF)
+            Palette(fill: 0x8597F3, ink: 0x242743)
         case .blue:
-            Palette(fill: 0x59B7EF, ink: 0x132B40, badge: 0xE7F6FF)
+            Palette(fill: 0x59B7EF, ink: 0x132B40)
         case .green:
-            Palette(fill: 0x6BC78B, ink: 0x172F20, badge: 0xEAF8EE)
+            Palette(fill: 0x6BC78B, ink: 0x172F20)
         case .red:
-            Palette(fill: 0xF47878, ink: 0x421B25, badge: 0xFFEBED)
+            Palette(fill: 0xF47878, ink: 0x421B25)
         case .gray:
-            Palette(fill: 0xAEB5BF, ink: 0x21262D, badge: 0xF1F3F5)
+            Palette(fill: 0xAEB5BF, ink: 0x21262D)
         }
     }
 

@@ -67,19 +67,22 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
 
     func setColor(_ color: RulerColor) {
         self.color = color
-        let palette = color.palette
-        rulerView.palette = palette
-        compactReadout?.setTint(palette.ink)
+        rulerView.palette = color.palette
     }
 
     func setTickTone(_ tone: TickTone) {
         lastAutomaticTone = nil
-        rulerView.tickTone = tone
+        setContrast(tickTone: tone, automatic: false)
     }
 
     func setAutomaticTickTone(_ tone: TickTone?) {
         if let tone { lastAutomaticTone = tone }
-        rulerView.tickTone = lastAutomaticTone ?? .dark
+        setContrast(tickTone: lastAutomaticTone ?? .dark, automatic: true)
+    }
+
+    private func setContrast(tickTone: TickTone, automatic: Bool) {
+        rulerView.setContrast(tickTone: tickTone, automatic: automatic)
+        compactReadout?.textColor = rulerView.textColor
     }
 
     func toggleKeepOnTop() {
@@ -184,7 +187,7 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
 
         if rulerView.needsCompactReadout {
             if compactReadout == nil {
-                compactReadout = DimensionsHUD(tint: rulerView.palette.ink)
+                compactReadout = DimensionsHUD(textColor: rulerView.textColor)
             }
             compactReadout?.text = rulerView.pointReadout
         } else if let hud = compactReadout {
@@ -205,7 +208,12 @@ final class DimensionsHUD: NSPanel {
         set { label.stringValue = newValue }
     }
 
-    init(tint: NSColor) {
+    var textColor: NSColor {
+        get { label.textColor ?? .black }
+        set { label.textColor = newValue }
+    }
+
+    init(textColor: NSColor) {
         super.init(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         backgroundColor = .clear
@@ -216,24 +224,17 @@ final class DimensionsHUD: NSPanel {
         ignoresMouseEvents = true
         isExcludedFromWindowsMenu = true
 
-        let background = NSView(frame: CGRect(origin: .zero, size: Self.size))
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 6
+        let container = NSView(frame: CGRect(origin: .zero, size: Self.size))
         label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-        label.textColor = .white
+        label.textColor = textColor
         label.alignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
-        background.addSubview(label)
+        container.addSubview(label)
         NSLayoutConstraint.activate([
-            label.centerYAnchor.constraint(equalTo: background.centerYAnchor),
-            label.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 6),
-            label.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -6),
+            label.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -6),
         ])
-        contentView = background
-        setTint(tint)
-    }
-
-    func setTint(_ color: NSColor) {
-        contentView?.layer?.backgroundColor = color.withAlphaComponent(0.92).cgColor
+        contentView = container
     }
 }

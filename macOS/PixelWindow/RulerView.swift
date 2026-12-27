@@ -11,11 +11,8 @@ final class RulerView: NSView {
     var palette = RulerColor.orange.palette {
         didSet { needsDisplay = true }
     }
-    var tickTone: TickTone = .twoTone {
-        didSet {
-            if tickTone != oldValue { needsDisplay = true }
-        }
-    }
+    private var tickTone: TickTone = .twoTone
+    private(set) var textColor: NSColor = .black
     private var drag: Drag?
     private var scrollRemainder: CGFloat = 0
 
@@ -38,6 +35,14 @@ final class RulerView: NSView {
 
     private var primaryText: NSAttributedString { styled(pointReadout, font: readoutFont) }
     private var secondaryText: NSAttributedString { styled(pixelReadout, font: secondaryFont) }
+
+    func setContrast(tickTone: TickTone, automatic: Bool) {
+        let textColor = automatic && tickTone == .light ? NSColor.white : .black
+        guard tickTone != self.tickTone || textColor != self.textColor else { return }
+        self.tickTone = tickTone
+        self.textColor = textColor
+        needsDisplay = true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
@@ -91,10 +96,8 @@ final class RulerView: NSView {
             let origin = horizontal
                 ? CGPoint(x: offset - labelSize.width / 2, y: tickLength + 3)
                 : CGPoint(x: tickLength + 3, y: offset - labelSize.height / 2)
-            let labelFrame = CGRect(origin: origin, size: labelSize).insetBy(dx: -2, dy: 0)
+            let labelFrame = CGRect(origin: origin, size: labelSize)
             if bounds.contains(labelFrame) {
-                palette.badge.withAlphaComponent(0.85).setFill()
-                NSBezierPath(roundedRect: labelFrame, xRadius: 2, yRadius: 2).fill()
                 label.draw(at: origin)
             }
         }
@@ -145,9 +148,6 @@ final class RulerView: NSView {
         let contentWidth = showsBacking ? max(primary.size().width, secondary.size().width) : primary.size().width
         let contentHeight = primary.size().height + (showsBacking ? secondary.size().height + 2 : 0)
         let content = readoutFrame(for: CGSize(width: contentWidth, height: contentHeight))
-        let background = content.insetBy(dx: -8, dy: -5)
-        palette.badge.setFill()
-        NSBezierPath(roundedRect: background, xRadius: 6, yRadius: 6).fill()
         primary.draw(at: CGPoint(x: content.midX - primary.size().width / 2, y: content.minY))
         if showsBacking {
             secondary.draw(at: CGPoint(x: content.midX - secondary.size().width / 2,
@@ -169,7 +169,7 @@ final class RulerView: NSView {
     }
 
     private func styled(_ text: String, font: NSFont) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: palette.ink])
+        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: textColor])
     }
 
     override func resetCursorRects() {

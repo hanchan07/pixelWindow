@@ -2,13 +2,33 @@
 
 PixelWindow is a translucent desktop ruler originally created by Christian Cantrell as an Adobe AIR app. The native macOS port uses Swift and AppKit. A native Windows port is planned. The original Adobe AIR source is in `originalActionScript/`, and the macOS project is in `macOS/`.
 
-## Download PixelWindow 2.0
+![Two translucent PixelWindow rulers in Orange and Classic purple, with point and Retina backing-pixel readouts.](docs/screenshots/rulers.png)
+
+## Download PixelWindow 2.1.1
 
 Download [PixelWindow for macOS](releases/PixelWindow-macos-universal.zip) and its [SHA-256 checksum](releases/PixelWindow-macos-universal.zip.sha256). The app supports Apple silicon and Intel Macs running macOS 14 or later. Unzip the archive and move **PixelWindow.app** to Applications.
 
-The download is ad hoc signed. macOS may require you to approve the app in **System Settings → Privacy & Security** on first launch. Automatic tick contrast uses a separate macOS Screen Recording permission.
+The download is ad hoc signed with Hardened Runtime enabled. macOS may require you to approve the app in **System Settings → Privacy & Security** on first launch. Automatic tick contrast uses a separate macOS Screen Recording permission.
 
 To verify the download from a local clone, run `cd releases && shasum -a 256 -c PixelWindow-macos-universal.zip.sha256`.
+
+## What’s new since Adobe AIR
+
+- **Pick your colors.** Choose from six ruler colors including the original Classic purple. Pick a rounded Dock icon or let it follow the active ruler.
+- **Read ticks on light and dark backgrounds.** Choose Two-Tone, Light, Dark, Automatic for the whole ruler, or Automatic (Local) for mixed backgrounds. Use **Tick Style** to switch between standard and Classic tick lengths.
+- **Adjust opacity by percentage.** The menu shows the current value and offers presets and a reset to 40%. Scrolling over the ruler still adjusts opacity in smaller steps.
+- **Pick up where you left off.** Relaunch with your open rulers, positions, sizes, colors, opacity, Keep On Top settings, and selected contrast mode.
+- **Make precise adjustments.** Command-arrow expands one edge while the opposite edge stays fixed. On Retina displays, read and copy measurements in points or backing pixels. Small rulers use a compact readout.
+- **Size a ruler for video.** Use the 480p, 720p, 1080p, 1440p, and 4K UHD presets alongside the original three sizes.
+- **Find commands in two places.** Use the macOS Ruler menu or right-click a ruler. The Help window explains the shortcuts and contrast options.
+
+![An orange ruler over a split dark and light background, with white ticks and text on the dark side and black on the light side.](docs/screenshots/local-contrast.png)
+
+*Automatic (Local) shown on a staged light-and-dark backdrop.*
+
+### In 2.1.1
+
+Automatic contrast resumes after unhiding PixelWindow or changing displays. Local contrast samples each display a ruler crosses and skips repainting when the resolved colors stay the same. Release builds enable Hardened Runtime and omit the development debugger entitlement.
 
 ## Build and run
 

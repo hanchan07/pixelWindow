@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 
 final class RulerView: NSView {
     private struct Drag {
@@ -17,6 +18,7 @@ final class RulerView: NSView {
         }
     }
     private var tickTone: TickTone = .twoTone
+    private var localContrast: LocalRulerContrast?
     private(set) var textColor: NSColor = .black
     private var drag: Drag?
     private var scrollRemainder: CGFloat = 0
@@ -41,11 +43,12 @@ final class RulerView: NSView {
     private var primaryText: NSAttributedString { styled(pointReadout, font: readoutFont) }
     private var secondaryText: NSAttributedString { styled(pixelReadout, font: secondaryFont) }
 
-    func setContrast(tickTone: TickTone, automatic: Bool) {
+    func setContrast(tickTone: TickTone, automatic: Bool, local: LocalRulerContrast? = nil) {
         let textColor = automatic && tickTone == .light ? NSColor.white : .black
-        guard tickTone != self.tickTone || textColor != self.textColor else { return }
+        guard tickTone != self.tickTone || textColor != self.textColor || local != nil || localContrast != nil else { return }
         self.tickTone = tickTone
         self.textColor = textColor
+        localContrast = local
         needsDisplay = true
     }
 
@@ -70,10 +73,32 @@ final class RulerView: NSView {
     private func drawBorder(lineWidth: CGFloat) {
         let top = CGRect(x: 0, y: 0, width: bounds.width, height: lineWidth)
         let left = CGRect(x: 0, y: lineWidth, width: lineWidth, height: bounds.height - 2 * lineWidth)
-        drawMark(top, lightEdge: .minXEdge)
-        drawMark(top.offsetBy(dx: 0, dy: bounds.height - lineWidth), lightEdge: .maxXEdge)
-        drawMark(left, lightEdge: .maxYEdge)
-        drawMark(left.offsetBy(dx: bounds.width - lineWidth, dy: 0), lightEdge: .minYEdge)
+        drawBorderSide(top, horizontal: true, lightEdge: .minXEdge)
+        drawBorderSide(top.offsetBy(dx: 0, dy: bounds.height - lineWidth), horizontal: true, lightEdge: .maxXEdge)
+        drawBorderSide(left, horizontal: false, lightEdge: .maxYEdge)
+        drawBorderSide(left.offsetBy(dx: bounds.width - lineWidth, dy: 0), horizontal: false, lightEdge: .minYEdge)
+    }
+
+    private func drawBorderSide(_ rect: CGRect, horizontal: Bool, lightEdge: CGRectEdge) {
+        guard localContrast != nil else {
+            drawMark(rect, lightEdge: lightEdge)
+            return
+        }
+        let light = NSBezierPath()
+        let dark = NSBezierPath()
+        let length = horizontal ? rect.width : rect.height
+        for offset in stride(from: CGFloat.zero, to: length, by: 5) {
+            let segmentLength = min(5, length - offset)
+            let segment = horizontal
+                ? CGRect(x: rect.minX + offset, y: rect.minY, width: segmentLength, height: rect.height)
+                : CGRect(x: rect.minX, y: rect.minY + offset, width: rect.width, height: segmentLength)
+            let tone = localTone(over: segment.insetBy(dx: -2, dy: -2)) ?? tickTone
+            (tone == .light ? light : dark).appendRect(segment)
+        }
+        NSColor.white.setFill()
+        light.fill()
+        NSColor.black.setFill()
+        dark.fill()
     }
 
     private func drawTicks(horizontal: Bool, lineWidth: CGFloat) {
@@ -102,7 +127,7 @@ final class RulerView: NSView {
                 : CGPoint(x: tickLength + 3, y: offset - labelSize.height / 2)
             let labelFrame = CGRect(origin: origin, size: labelSize)
             if bounds.contains(labelFrame) {
-                label.draw(at: origin)
+                drawLabel(label, at: origin)
             }
         }
     }
@@ -110,9 +135,10 @@ final class RulerView: NSView {
     private func drawMark(_ rect: CGRect, lightEdge: CGRectEdge) {
         guard !rect.isEmpty else { return }
         let pixel = min(rect.width, rect.height)
-        switch tickTone {
+        let tone = localTone(over: rect.insetBy(dx: -2, dy: -2)) ?? tickTone
+        switch tone {
         case .light, .dark:
-            (tickTone == .light ? NSColor.white : .black).setFill()
+            (tone == .light ? NSColor.white : .black).setFill()
             rect.fill()
             return
         case .twoTone:
@@ -152,10 +178,10 @@ final class RulerView: NSView {
         let contentWidth = showsBacking ? max(primary.size().width, secondary.size().width) : primary.size().width
         let contentHeight = primary.size().height + (showsBacking ? secondary.size().height + 2 : 0)
         let content = readoutFrame(for: CGSize(width: contentWidth, height: contentHeight))
-        primary.draw(at: CGPoint(x: content.midX - primary.size().width / 2, y: content.minY))
+        drawLabel(primary, at: CGPoint(x: content.midX - primary.size().width / 2, y: content.minY))
         if showsBacking {
-            secondary.draw(at: CGPoint(x: content.midX - secondary.size().width / 2,
-                                       y: content.minY + primary.size().height + 2))
+            drawLabel(secondary, at: CGPoint(x: content.midX - secondary.size().width / 2,
+                                            y: content.minY + primary.size().height + 2))
         }
     }
 
@@ -174,6 +200,36 @@ final class RulerView: NSView {
 
     private func styled(_ text: String, font: NSFont) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: textColor])
+    }
+
+    private func localTone(over rect: CGRect) -> TickTone? {
+        guard let localContrast, let window else { return nil }
+        return localContrast.tone(over: window.convertToScreen(convert(rect, to: nil)))
+    }
+
+    private func drawLabel(_ label: NSAttributedString, at origin: CGPoint) {
+        guard localContrast != nil else {
+            label.draw(at: origin)
+            return
+        }
+        let line = CTLineCreateWithAttributedString(label)
+        let colored = NSMutableAttributedString(attributedString: label)
+        let height = label.size().height
+        var index = 0
+        for character in label.string {
+            let count = String(character).utf16.count
+            if !character.isWhitespace {
+                let left = CTLineGetOffsetForStringIndex(line, index, nil)
+                let right = CTLineGetOffsetForStringIndex(line, index + count, nil)
+                let rect = CGRect(x: origin.x + left, y: origin.y, width: max(right - left, 1), height: height)
+                if let tone = localTone(over: rect) {
+                    colored.addAttribute(.foregroundColor, value: tone == .light ? NSColor.white : .black,
+                                         range: NSRange(location: index, length: count))
+                }
+            }
+            index += count
+        }
+        colored.draw(at: origin)
     }
 
     override func resetCursorRects() {

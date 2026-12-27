@@ -84,8 +84,16 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
         setContrast(tickTone: lastAutomaticTone ?? .dark, automatic: true)
     }
 
-    private func setContrast(tickTone: TickTone, automatic: Bool) {
-        rulerView.setContrast(tickTone: tickTone, automatic: automatic)
+    func setLocalAutomaticContrast(_ contrast: LocalRulerContrast, compactTone: TickTone?) {
+        if let tone = contrast.backdrop.tone(in: contrast.sample, previous: lastAutomaticTone) {
+            lastAutomaticTone = tone
+        }
+        setContrast(tickTone: lastAutomaticTone ?? .dark, automatic: true, local: contrast)
+        if let compactTone { compactReadout?.textColor = compactTone == .light ? .white : .black }
+    }
+
+    private func setContrast(tickTone: TickTone, automatic: Bool, local: LocalRulerContrast? = nil) {
+        rulerView.setContrast(tickTone: tickTone, automatic: automatic, local: local)
         compactReadout?.textColor = rulerView.textColor
     }
 

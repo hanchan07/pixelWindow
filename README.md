@@ -41,6 +41,8 @@ Orange is the initial color. **Classic** uses the original AIR ruler's purple fi
 
 Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample a cropped region around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. If macOS asks to quit and reopen after approval, PixelWindow resumes the pending request once after reopening. If access remains off, capture stops, or you hide PixelWindow, the app uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
 
+Choose **Automatic (Local)** when a ruler spans light and dark backgrounds. Tick marks, border segments, and characters use white or black according to the brightness behind them. The compact readout also uses its own background.
+
 **Presets (pt)** includes the original 800 × 600, 1024 × 768, and 1280 × 800 sizes and these widescreen sizes.
 
 | Preset | Width × height |

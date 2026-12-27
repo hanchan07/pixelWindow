@@ -38,7 +38,7 @@ The **Ruler** menu also lets you keep individual rulers on top, apply size prese
 
 Orange is the initial color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler. Duplicates inherit its color, and the app opens in the last color you picked.
 
-**Follow Ruler Color** matches the active ruler and uses purple for **Classic**. You can also choose any of the six icons as a fixed color. The Dock icon choice carries over between launches and also applies to the About panel. Finder uses the bundled orange icon.
+**Follow Ruler Color** is the default. It matches the active ruler and uses purple for **Classic**. You can also choose any of the six icons as a fixed color. The Dock icon choice carries over between launches and also applies to the About panel. Finder uses the bundled orange icon.
 
 **Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke. **Light** uses white ticks. **Dark** uses black ticks.
 

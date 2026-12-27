@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let savedContrast = defaults.string(forKey: Self.contrastKey).flatMap(TickContrast.init(rawValue:)) ?? .twoTone
         manualContrast = savedContrast.isAutomatic ? .twoTone : savedContrast
         tickStyle = defaults.string(forKey: Self.tickStyleKey).flatMap(RulerTickStyle.init(rawValue:)) ?? .standard
-        dockIcon = defaults.string(forKey: Self.dockIconKey).flatMap(DockIcon.init(rawValue:)) ?? .orange
+        dockIcon = defaults.string(forKey: Self.dockIconKey).flatMap(DockIcon.init(rawValue:)) ?? .followRulerColor
         super.init()
     }
 

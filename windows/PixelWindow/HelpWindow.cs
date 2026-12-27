@@ -17,11 +17,11 @@ internal static class HelpWindow
             ("Larger steps", "Add Shift to move, resize, or expand five units at a time."),
             ("Full Screen", "Press Ctrl+Alt+F to fill the current display. Press Esc to restore the previous frame."));
         AddSection(body, "Tick Contrast",
-            ("Two-Tone", "Alternates black and white pixels along one-pixel ticks and borders. It works over both light and dark content."),
+            ("Two-Tone", "Alternates black and white pixels along ticks and borders and uses black text. Ticks can look speckled on standard-density displays. Choose another mode for solid strokes."),
             ("Automatic", "Switches ticks, borders, and text together based on the brightness behind the ruler."),
             ("Automatic (Local)", "Switches marks and letters independently when the ruler spans light and dark areas."),
-            ("Light", "Solid white ticks and borders for dark backgrounds."),
-            ("Dark", "Solid black ticks and borders for light backgrounds."),
+            ("Light", "Solid white ticks, borders, and text for dark backgrounds."),
+            ("Dark", "Solid black ticks, borders, and text for light backgrounds."),
             ("Screen sampling", "Both Automatic modes read color behind visible rulers. Samples stay in memory. If capture is unavailable, the ruler uses your last manual contrast setting."));
         AddSection(body, "Customize the ruler",
             ("Opacity", "Scroll over a ruler, pick a preset, or reset to 40%. The menu shows the current percentage."),
@@ -29,7 +29,7 @@ internal static class HelpWindow
             ("Keep On Top", "Keep the selected ruler above ordinary windows."),
             ("Tick Style", "Classic makes all ticks between numbered marks the same length."));
         AddSection(body, "Measure and copy",
-            ("Units", "Ticks and presets use device-independent pixels (DIP). On scaled displays, the readout also shows physical pixels when there is room."),
+            ("Units", "At 100% display scaling, the readout shows physical pixels (px). At other scales, it shows both device-independent pixels (DIP) and physical pixels. Ticks and presets use DIP."),
             ("Presets", "Choose a size from Presets (DIP), including widescreen sizes from 480p through 4K UHD."),
             ("Copy", "Copy the ruler’s width or height in either unit."));
         AddSection(body, "Manage rulers",

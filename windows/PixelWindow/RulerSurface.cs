@@ -14,15 +14,17 @@ internal sealed class RulerSurface : FrameworkElement
     private readonly RulerWindow owner;
     private Layout? layout;
     private Ink tickInk = Ink.TwoTone;
-    private Ink textInk = Ink.Black;
     private Backdrop? backdrop;
     private Ink[]? resolved;
 
     private readonly record struct Mark(PixelRect Rect, bool AlongX, bool Reverse = false);
     private sealed record Label(string Text, FormattedText Run, Point Origin, PixelRect Bounds);
     private readonly record struct LayoutKey(int Width, int Height, double ScaleX, double ScaleY, PixelRect Visible,
-        TickStyle Style, bool Local);
-    private sealed record Layout(LayoutKey Key, List<Mark> Marks, List<Label> Labels);
+        TickStyle Style, bool Local, int FrameWidth, int FrameHeight, int WindowDpi);
+    private sealed record Layout(LayoutKey Key, List<Mark> Marks, List<Label> Labels)
+    {
+        public bool NeedsCompactReadout { get; set; }
+    }
 
     public RulerSurface(RulerWindow owner)
     {
@@ -32,23 +34,14 @@ internal sealed class RulerSurface : FrameworkElement
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
     }
 
-    public bool NeedsCompactReadout
-    {
-        get
-        {
-            if (ActualWidth <= 0 || ActualHeight <= 0) return false;
-            DpiScale dpi = VisualTreeHelper.GetDpi(this);
-            var measure = Text(owner.UnitsLabel, ReadoutFont, 13, dpi.PixelsPerDip);
-            return ActualWidth < Math.Max(70, measure.Width + 18) || ActualHeight < 30;
-        }
-    }
+    public bool NeedsCompactReadout => GetLayout().NeedsCompactReadout;
+    public Ink TextInk => tickInk == Ink.White ? Ink.White : Ink.Black;
 
-    public void SetContrast(Ink marks, Ink text, Backdrop? local)
+    public void SetContrast(Ink marks, Backdrop? local = null)
     {
         bool modeChanged = (local is null) != (backdrop is null);
-        bool baseChanged = marks != tickInk || text != textInk;
+        bool baseChanged = marks != tickInk;
         tickInk = marks;
-        textInk = text;
         backdrop = local;
         if (modeChanged) layout = null;
 
@@ -100,6 +93,7 @@ internal sealed class RulerSurface : FrameworkElement
         drawing.DrawGeometry(Brushes.White, null, light);
         drawing.DrawGeometry(Brushes.Black, null, dark);
 
+        Ink textInk = TextInk;
         int glyph = geometry.Marks.Count;
         foreach (Label label in geometry.Labels)
         {
@@ -119,6 +113,7 @@ internal sealed class RulerSurface : FrameworkElement
     private Ink[] Resolve(Layout geometry)
     {
         PixelRect frame = owner.Frame;
+        Ink textInk = TextInk;
         var colors = new Ink[geometry.Marks.Count + geometry.Labels.Sum(label => label.Text.Length)];
         int index = 0;
         foreach (Mark mark in geometry.Marks)
@@ -148,7 +143,9 @@ internal sealed class RulerSurface : FrameworkElement
         PixelRect frame = owner.Frame;
         PixelRect sample = owner.VisibleFrame;
         PixelRect visible = sample.Offset(-frame.X, -frame.Y).Intersect(new PixelRect(0, 0, width, height));
-        var key = new LayoutKey(width, height, dpi.DpiScaleX, dpi.DpiScaleY, visible, owner.App.Settings.TickStyle, backdrop is not null);
+        int windowDpi = owner.Dpi;
+        var key = new LayoutKey(width, height, dpi.DpiScaleX, dpi.DpiScaleY, visible,
+            owner.App.Settings.TickStyle, backdrop is not null, frame.Width, frame.Height, windowDpi);
         if (layout?.Key == key) return layout;
 
         resolved = null;
@@ -160,7 +157,7 @@ internal sealed class RulerSurface : FrameworkElement
         Border(layout, new PixelRect(width - 1, 1, 1, height - 2), false, false, dpi.DpiScaleY);
         Ticks(layout, dpi, horizontal: true);
         Ticks(layout, dpi, horizontal: false);
-        if (!NeedsCompactReadout) Readout(layout, dpi);
+        layout.NeedsCompactReadout = !TryAddReadout(layout, dpi, RulerReadout.From(frame, windowDpi));
         return layout;
     }
 
@@ -216,26 +213,25 @@ internal sealed class RulerSurface : FrameworkElement
         }
     }
 
-    private void Readout(Layout layout, DpiScale dpi)
+    private bool TryAddReadout(Layout layout, DpiScale dpi, RulerReadout readout)
     {
-        string primaryLabel = owner.UnitsLabel;
-        string pixelLabel = owner.PixelsLabel;
-        FormattedText primary = Text(primaryLabel, ReadoutFont, 13, dpi.PixelsPerDip);
-        FormattedText pixels = Text(pixelLabel, TickFont, 10, dpi.PixelsPerDip);
-        bool twoRows = (Math.Abs(dpi.DpiScaleX - 1) > 0.01 || Math.Abs(dpi.DpiScaleY - 1) > 0.01)
-            && ActualHeight >= 72 && ActualWidth >= pixels.Width + 30;
+        const double lineGap = 2;
+        FormattedText primary = Text(readout.Primary, ReadoutFont, 13, dpi.PixelsPerDip);
+        FormattedText? secondary = readout.Secondary is { } label ? Text(label, TickFont, 10, dpi.PixelsPerDip) : null;
+        double width = Math.Max(primary.Width, secondary?.Width ?? 0);
+        double height = primary.Height + (secondary is null ? 0 : secondary.Height + lineGap);
         PixelRect visible = layout.Key.Visible;
-        double centerX = ActualWidth / 2;
-        double centerY = ActualHeight / 2;
-        if (visible.Width / dpi.DpiScaleX > primary.Width + 16 && visible.Height / dpi.DpiScaleY > primary.Height + 10)
-        {
-            double marginX = primary.Width / 2 + 8, marginY = primary.Height / 2 + 5;
-            centerX = Math.Clamp(centerX, visible.X / dpi.DpiScaleX + marginX, visible.Right / dpi.DpiScaleX - marginX);
-            centerY = Math.Clamp(centerY, visible.Y / dpi.DpiScaleY + marginY, visible.Bottom / dpi.DpiScaleY - marginY);
-        }
-        double top = centerY - (primary.Height + (twoRows ? pixels.Height + 2 : 0)) / 2;
-        AddLabel(layout, dpi, primaryLabel, primary, new Point(centerX - primary.Width / 2, top));
-        if (twoRows) AddLabel(layout, dpi, pixelLabel, pixels, new Point(centerX - pixels.Width / 2, top + primary.Height + 2));
+        if (visible.Width / dpi.DpiScaleX < Math.Max(70, width + 18) ||
+            visible.Height / dpi.DpiScaleY < Math.Max(secondary is null ? 30 : 72, height + 12)) return false;
+
+        double marginX = width / 2 + 8, marginY = height / 2 + 5;
+        double centerX = Math.Clamp(ActualWidth / 2, visible.X / dpi.DpiScaleX + marginX, visible.Right / dpi.DpiScaleX - marginX);
+        double centerY = Math.Clamp(ActualHeight / 2, visible.Y / dpi.DpiScaleY + marginY, visible.Bottom / dpi.DpiScaleY - marginY);
+        double top = centerY - height / 2;
+        AddLabel(layout, dpi, readout.Primary, primary, new Point(centerX - primary.Width / 2, top));
+        if (secondary is not null && readout.Secondary is { } secondaryLabel)
+            AddLabel(layout, dpi, secondaryLabel, secondary, new Point(centerX - secondary.Width / 2, top + primary.Height + lineGap));
+        return true;
     }
 
     private static void AddLabel(Layout layout, DpiScale dpi, string label, FormattedText run, Point origin)

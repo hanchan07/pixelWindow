@@ -15,6 +15,12 @@ Expect(RulerGeometry.Drag(frame, Edge.None, -1, 5, 15) == frame.Offset(-1, 5), "
 Expect(RulerGeometry.HitTest(2, 14, 15, 15) == (Edge.Left | Edge.Bottom), "Small rulers keep all grips reachable");
 Expect(RulerGeometry.Dips(RulerGeometry.Pixels(300, 1.25), 1.25) == 300, "DPI mapping at 125 percent");
 Expect(RulerGeometry.Pixels(300, 2) == 600, "DPI mapping at 200 percent");
+Expect(RulerReadout.From(new PixelRect(0, 0, 300, 200), 96) == new RulerReadout("300 × 200 px", null),
+    "The readout uses only physical pixels at 100 percent");
+Expect(RulerReadout.From(new PixelRect(0, 0, 375, 250), 120) == new RulerReadout("300 × 200 DIP", "375 × 250 px"),
+    "The readout shows both units at 125 percent");
+Expect(RulerReadout.From(new PixelRect(0, 0, 450, 300), 144) == new RulerReadout("300 × 200 DIP", "450 × 300 px"),
+    "The readout shows both units at 150 percent");
 Expect(RulerOptions.TickLength(TickStyle.Classic, 10) == RulerOptions.TickLength(TickStyle.Classic, 15), "Classic unnumbered ticks share a length");
 Expect(RulerOptions.TickLength(TickStyle.Standard, 10) > RulerOptions.TickLength(TickStyle.Standard, 15), "Standard ticks distinguish tens");
 Expect(RulerOptions.IconFor(RulerColor.Classic) == RulerIcon.Purple, "Classic follows the purple icon");

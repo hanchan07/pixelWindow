@@ -33,13 +33,17 @@ dotnet publish windows/PixelWindow -c Release -r win-x64 --self-contained true -
 | Fill the display or restore the previous frame | Ctrl+Alt+F or Escape |
 | Save open rulers and quit | Ctrl+Q |
 
-Ruler dimensions use Windows device-independent pixels (DIP). The center readout and **Copy** menu provide physical pixels on scaled displays. Ticks and borders are one physical pixel wide. **Automatic** selects a single ink color per ruler, and **Automatic (Local)** resolves individual marks and letters across light and dark areas. Both modes read the displayed background color around ticks and labels. The samples stay in memory, and brief capture gaps keep the last good colors. If capture stays unavailable, the ruler uses the last manual contrast setting.
+At 100% display scaling, the ruler readout shows physical pixels (px). At other scales, it shows both device-independent pixels (DIP) and physical pixels, including in the compact readout. Ticks and presets use DIP. The **Copy** menu offers both units. Ticks and borders are one physical pixel wide.
+
+**Two-Tone** alternates black and white pixels along ticks and borders and uses black text. This pattern can look speckled on standard-density displays. **Light** gives you white ticks, borders, and text, and **Dark** gives you black. **Automatic** switches those elements together for each ruler. **Automatic (Local)** chooses a color for each mark and character, so a single label can contain both black and white. The compact readout chooses one color from its own background in Local mode.
+
+Both Automatic modes read the displayed background color around ticks and labels. The samples stay in memory, and brief capture gaps keep the last good colors. If capture stays unavailable, the ruler uses the last manual contrast setting.
 
 Window and notification-area icons follow the active ruler by default. Choose any fixed color in **Window Icon**. The executable icon is orange.
 
 ## Verify on Windows
 
-- Move a translucent ruler across 100% and 150% displays and compare its DIP and physical pixel readouts. Check all four Ctrl-arrow anchors and the Shift increment.
+- Move a ruler across 100% and 150% displays. Verify that the readout shows px at 100% and both DIP and px at 150%. Repeat with a small ruler to check the compact readout. Check all four Ctrl-arrow anchors and the Shift increment.
 - Leave a ruler still over a uniform dark or light background for several seconds and check that both Automatic modes settle on steady colors. Then move it across a split light and dark background and check that Local changes each side separately. Repeat across two displays.
 - Set up two rulers with different opacity, dimensions, colors, and Keep On Top settings. Quit with Ctrl+Q and reopen. Disconnect a display and check that its saved ruler remains reachable.
 - Check the compact readout at small sizes, the notification-area menu, and all six window icons. Test each architecture before publishing a Windows release.

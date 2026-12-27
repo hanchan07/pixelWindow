@@ -37,9 +37,6 @@ internal sealed class RulerWindow : Window
     public bool FillsScreen => beforeFullScreen is not null;
     public bool UsesAutomaticContrast { get; private set; }
     public bool MenuOpen => commands.IsOpen;
-    public string UnitsLabel => RulerOptions.Readout(RulerGeometry.Dips(Frame.Width, Dpi / 96.0),
-        RulerGeometry.Dips(Frame.Height, Dpi / 96.0), "DIP");
-    public string PixelsLabel => RulerOptions.Readout(Frame.Width, Frame.Height, "px");
     public DimensionsHud? Readout { get; private set; }
     public PixelRect VisibleFrame => App.DisplayAreas.Select(Frame.Intersect).Where(rect => !rect.IsEmpty)
         .Aggregate(default(PixelRect), (area, rect) => area.IsEmpty ? rect : PixelRect.FromEdges(
@@ -141,12 +138,12 @@ internal sealed class RulerWindow : Window
         missedSamples = 0;
         UsesAutomaticContrast = true;
         previousTone = tone;
-        surface.SetContrast(tone, tone, mode == ContrastMode.LocalAutomatic ? background : null);
+        surface.SetContrast(tone, mode == ContrastMode.LocalAutomatic ? background : null);
         if (Readout is { } hud)
         {
             previousReadoutTone = mode == ContrastMode.LocalAutomatic
                 ? compactBackground?.LocalTone(hud.Frame, previousReadoutTone) ?? previousReadoutTone ?? tone : tone;
-            hud.SetText(UnitsLabel, previousReadoutTone);
+            hud.SetInk(previousReadoutTone ?? Ink.Black);
         }
     }
 
@@ -156,8 +153,8 @@ internal sealed class RulerWindow : Window
         previousTone = null;
         previousReadoutTone = null;
         missedSamples = 0;
-        surface.SetContrast(RulerOptions.ManualInk(App.Settings.ManualContrast), Ink.Black, null);
-        Readout?.SetText(UnitsLabel, Ink.Black);
+        surface.SetContrast(RulerOptions.ManualInk(App.Settings.ManualContrast));
+        Readout?.SetInk(surface.TextInk);
     }
 
     public System.Collections.Generic.IEnumerable<PixelRect> CaptureExclusions(PixelRect frame) =>
@@ -223,12 +220,9 @@ internal sealed class RulerWindow : Window
             var hud = new DimensionsHud();
             Readout = hud;
             hud.Closed += (_, _) => { if (Readout == hud) Readout = null; };
-            hud.SetText(UnitsLabel, previousTone ?? Ink.Black);
+            hud.SetInk(surface.TextInk);
         }
-        else
-        {
-            Readout.SetText(UnitsLabel);
-        }
+        Readout.SetText(RulerReadout.From(Frame, Dpi));
     }
 
     private void RemoveReadout()
@@ -338,11 +332,12 @@ internal sealed class RulerWindow : Window
 internal sealed class DimensionsHud : Window
 {
     private const int HudWidth = 132;
-    private const int HudHeight = 30;
+    private const int HudHeight = 36;
     private readonly TextBlock label = new()
     {
         FontFamily = new FontFamily("Consolas"), FontWeight = FontWeights.SemiBold, FontSize = 12,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        TextAlignment = TextAlignment.Center,
     };
     private nint handle;
     public PixelRect Frame => handle == 0 ? default : Desktop.Frame(handle);
@@ -377,9 +372,8 @@ internal sealed class DimensionsHud : Window
         if (!IsVisible) { Show(); Desktop.SetFrame(handle, frame); }
     }
 
-    public void SetText(string text, Ink? ink = null)
-    {
-        label.Text = text;
-        if (ink is { } value) label.Foreground = value == Ink.White ? Brushes.White : Brushes.Black;
-    }
+    public void SetText(RulerReadout readout) =>
+        label.Text = readout.Secondary is { } secondary ? $"{readout.Primary}\n{secondary}" : readout.Primary;
+
+    public void SetInk(Ink ink) => label.Foreground = ink == Ink.White ? Brushes.White : Brushes.Black;
 }

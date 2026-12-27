@@ -142,3 +142,16 @@ internal static class RulerOptions
     public static string Readout(int width, int height, string units) =>
         string.Create(CultureInfo.InvariantCulture, $"{width} × {height} {units}");
 }
+
+internal readonly record struct RulerReadout(string Primary, string? Secondary)
+{
+    public static RulerReadout From(PixelRect frame, int dpi)
+    {
+        string pixels = RulerOptions.Readout(frame.Width, frame.Height, "px");
+        if (dpi == 96) return new(pixels, null);
+
+        double scale = dpi / 96.0;
+        string dips = RulerOptions.Readout(RulerGeometry.Dips(frame.Width, scale), RulerGeometry.Dips(frame.Height, scale), "DIP");
+        return new(dips, pixels);
+    }
+}

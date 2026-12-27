@@ -1,0 +1,183 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		011000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000001 /* AppDelegate.swift */; };
+		011000000000000000000002 /* HelpWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000002 /* HelpWindowController.swift */; };
+		011000000000000000000003 /* RulerGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000003 /* RulerGeometry.swift */; };
+		011000000000000000000004 /* RulerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000004 /* RulerView.swift */; };
+		011000000000000000000005 /* RulerWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000005 /* RulerWindowController.swift */; };
+		011000000000000000000006 /* RulerColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000007 /* RulerColor.swift */; };
+		011000000000000000000007 /* RulerContrast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000008 /* RulerContrast.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		012000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		012000000000000000000002 /* HelpWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpWindowController.swift; sourceTree = "<group>"; };
+		012000000000000000000003 /* RulerGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerGeometry.swift; sourceTree = "<group>"; };
+		012000000000000000000004 /* RulerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerView.swift; sourceTree = "<group>"; };
+		012000000000000000000005 /* RulerWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerWindowController.swift; sourceTree = "<group>"; };
+		012000000000000000000006 /* PixelWindow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = PixelWindow.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		012000000000000000000007 /* RulerColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerColor.swift; sourceTree = "<group>"; };
+		012000000000000000000008 /* RulerContrast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerContrast.swift; sourceTree = "<group>"; };
+		012000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		013000000000000000000001 = {
+			isa = PBXGroup;
+			children = (013000000000000000000002 /* PixelWindow */, 013000000000000000000003 /* Products */);
+			sourceTree = "<group>";
+		};
+		013000000000000000000002 /* PixelWindow */ = {
+			isa = PBXGroup;
+			children = (
+				012000000000000000000001 /* AppDelegate.swift */,
+				012000000000000000000002 /* HelpWindowController.swift */,
+				012000000000000000000009 /* Info.plist */,
+				012000000000000000000007 /* RulerColor.swift */,
+				012000000000000000000008 /* RulerContrast.swift */,
+				012000000000000000000003 /* RulerGeometry.swift */,
+				012000000000000000000004 /* RulerView.swift */,
+				012000000000000000000005 /* RulerWindowController.swift */,
+			);
+			path = PixelWindow;
+			sourceTree = "<group>";
+		};
+		013000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (012000000000000000000006 /* PixelWindow.app */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		014000000000000000000001 /* PixelWindow */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 017000000000000000000002 /* Target configurations */;
+			buildPhases = (016000000000000000000001 /* Sources */);
+			buildRules = ();
+			dependencies = ();
+			name = PixelWindow;
+			productName = PixelWindow;
+			productReference = 012000000000000000000006 /* PixelWindow.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		015000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = YES; };
+			buildConfigurationList = 017000000000000000000001 /* Project configurations */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = 013000000000000000000001;
+			productRefGroup = 013000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (014000000000000000000001 /* PixelWindow */);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		016000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				011000000000000000000001 /* AppDelegate.swift in Sources */,
+				011000000000000000000002 /* HelpWindowController.swift in Sources */,
+				011000000000000000000006 /* RulerColor.swift in Sources */,
+				011000000000000000000007 /* RulerContrast.swift in Sources */,
+				011000000000000000000003 /* RulerGeometry.swift in Sources */,
+				011000000000000000000004 /* RulerView.swift in Sources */,
+				011000000000000000000005 /* RulerWindowController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		018000000000000000000001 /* Debug (Project) */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		018000000000000000000002 /* Release (Project) */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		018000000000000000000003 /* Debug (Target) */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PixelWindow/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.pixelwindow.PixelWindow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		018000000000000000000004 /* Release (Target) */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PixelWindow/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.pixelwindow.PixelWindow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		017000000000000000000001 /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (018000000000000000000001 /* Debug */, 018000000000000000000002 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		017000000000000000000002 /* Target configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (018000000000000000000003 /* Debug */, 018000000000000000000004 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 015000000000000000000001 /* Project object */;
+}

@@ -1,0 +1,64 @@
+# PixelWindow for macOS
+
+PixelWindow is a translucent desktop ruler written in Swift and AppKit. The original Adobe AIR source is in `originalActionScript/`. The macOS project is in `macOS/`.
+
+## Build and run
+
+The app targets macOS 14 or later. Open `macOS/PixelWindow.xcodeproj` in Xcode, select the **PixelWindow** scheme, and press Command-R. Swift 6 requires Xcode 16 or later.
+
+To build a local universal app for Apple silicon and Intel Macs, run these commands from the project root:
+
+```sh
+xcodebuild -project macOS/PixelWindow.xcodeproj -scheme PixelWindow \
+  -configuration Release -destination 'generic/platform=macOS' \
+  -derivedDataPath build build
+open build/Build/Products/Release/PixelWindow.app
+```
+
+The release build uses local ad hoc signing. Distribution requires Developer ID signing and notarization.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Move the ruler | Drag inside it or use the arrow keys |
+| Resize the ruler | Drag an edge or corner, or use Option with the arrow keys |
+| Move or resize by five points | Hold Shift with the arrow keys |
+| Change opacity | Scroll over the ruler |
+| Change a ruler's color | Choose **Color** in the **Ruler** menu or the right-click menu |
+| Change tick contrast | Choose **Tick Contrast** in the **Ruler** menu or the right-click menu |
+| Open ruler commands | Right-click, Control-click, or use the **Ruler** menu |
+| Duplicate the active ruler | Command-N or Control-N |
+| Fill the current display | Control-Command-F or **Full Screen** in the Ruler menu |
+| Restore the size and position | Escape or **Exit Full Screen** |
+| Close a ruler | Double-click it or press Command-W |
+
+The **Ruler** menu also lets you keep individual rulers on top, apply size presets, and copy width or height as plain text. When the ruler is too small for its dimensions to fit, the readout moves to the top of the display.
+
+Orange is the initial color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler. Duplicates inherit its color, and the app opens in the last color you picked.
+
+**Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke. **Light** uses white ticks. **Dark** uses black ticks.
+
+Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample a cropped region around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. If macOS asks to quit and reopen after approval, PixelWindow resumes the pending request once after reopening. If access remains off, capture stops, or you hide PixelWindow, the app uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
+
+**Presets (pt)** includes the original 800 × 600, 1024 × 768, and 1280 × 800 sizes and these widescreen sizes.
+
+| Preset | Width × height |
+| --- | --- |
+| 480p | 854 × 480 |
+| 720p | 1280 × 720 |
+| 1080p | 1920 × 1080 |
+| 2K (1440p) | 2560 × 1440 |
+| 4K (UHD) | 3840 × 2160 |
+
+The original Control-arrow shortcuts also resize when macOS delivers those keys to the app.
+
+Ticks, keyboard steps, and presets use macOS points. On Retina displays, the center also shows backing pixels when space permits. **Copy** offers both units at every size. Backing pixels describe the rendered window surface. macOS can scale that surface when presenting it on the physical display.
+
+## Manual verification
+
+- Launch the app and check for a translucent 300 × 300 pt ruler with marks on all four sides.
+- Drag the center, then each edge and corner. Resize below the size of the center label, open a second small ruler, and check that the two readouts stack and disappear as the rulers grow or close.
+- Apply the 800 × 600 preset, copy width and height, and verify 800 and 600. Check that Command-N duplicates dimensions and opacity.
+- Fill the current display, then press Escape. Verify that the previous frame is restored and that **Keep On Top** applies only to the selected ruler.
+- On Retina and mixed-scale displays, move the ruler between screens and check that the point dimensions stay the same and the backing-pixel dimensions update.

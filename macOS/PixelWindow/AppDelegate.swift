@@ -1,0 +1,433 @@
+import AppKit
+import OSLog
+import ScreenCaptureKit
+
+@main
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private let defaults: UserDefaults
+    private static let rulerColorKey = "rulerColor"
+    private static let contrastKey = "tickContrast"
+    private static let resumeAutomaticKey = "resumeAutomaticAfterScreenRecordingAccess"
+    private static let contrastLog = Logger(subsystem: "local.pixelwindow", category: "Automatic Contrast")
+    private var manualContrast: TickContrast
+    private var waitingForScreenRecording = false
+    private var automaticActive = false
+    private var samplingTask: Task<Void, Never>?
+    private var rulers: [RulerWindowController] = []
+    private lazy var help = HelpWindowController()
+    weak var activeRuler: RulerWindowController?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let savedContrast = defaults.string(forKey: Self.contrastKey).flatMap(TickContrast.init(rawValue:)) ?? .twoTone
+        manualContrast = savedContrast == .automatic ? .twoTone : savedContrast
+        super.init()
+    }
+
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.regular)
+        app.run()
+        withExtendedLifetime(delegate) {}
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        installMainMenu()
+        newRuler(from: nil)
+        NSApp.activate()
+        if defaults.bool(forKey: Self.resumeAutomaticKey) {
+            defaults.removeObject(forKey: Self.resumeAutomaticKey)
+            if CGPreflightScreenCaptureAccess() { startAutomatic() }
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        resumeAutomaticIfAllowed()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationDidHide(_ notification: Notification) {
+        stopAutomatic()
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        stopAutomatic()
+        for ruler in rulers { ruler.screenConfigurationDidChange() }
+    }
+
+    func newRuler(from source: RulerWindowController?) {
+        let sourceFrame = source?.window?.frame
+        let screen = source?.window?.screen ?? NSScreen.main
+        let workArea = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let size = sourceFrame?.size ?? CGSize(width: 300, height: 300)
+        let left = sourceFrame.map { $0.minX + 20 } ?? workArea.minX + 50
+        let top = sourceFrame.map { $0.maxY - 20 } ?? workArea.maxY - 50
+        let visibleWidth = min(size.width, 40)
+        let visibleHeight = min(size.height, 40)
+        let frame = CGRect(
+            x: min(max(left, workArea.minX), workArea.maxX - visibleWidth),
+            y: max(min(top, workArea.maxY), workArea.minY + visibleHeight) - size.height,
+            width: size.width,
+            height: size.height
+        )
+        let savedColor = defaults.string(forKey: Self.rulerColorKey).flatMap(RulerColor.init(rawValue:))
+        let ruler = RulerWindowController(frame: frame, opacity: source?.opacity ?? 0.4,
+                                          color: source?.color ?? savedColor ?? .orange, appDelegate: self)
+        rulers.append(ruler)
+        if automaticActive {
+            ruler.setAutomaticTickTone(nil)
+        } else {
+            ruler.setTickTone(manualContrast.fallback)
+        }
+        ruler.show()
+    }
+
+    func remove(_ ruler: RulerWindowController) {
+        rulers.removeAll { $0 === ruler }
+        if activeRuler === ruler { activeRuler = rulers.last }
+        layoutReadouts()
+        if rulers.isEmpty { stopAutomatic() }
+    }
+
+    func layoutReadouts() {
+        let gap: CGFloat = 4
+        let size = DimensionsHUD.size
+        var counts: [NSNumber: Int] = [:]
+
+        for ruler in rulers {
+            guard let hud = ruler.compactReadout,
+                  let screen = ruler.window?.screen ?? NSScreen.main,
+                  let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+                continue
+            }
+            let area = screen.visibleFrame
+            let index = counts[number, default: 0]
+            counts[number] = index + 1
+            let rows = max(1, Int((area.height - gap) / (size.height + gap)))
+            let left = area.minX + gap + CGFloat(index / rows) * (size.width + gap)
+            let bottom = area.maxY - gap - size.height - CGFloat(index % rows) * (size.height + gap)
+            hud.setFrameOrigin(CGPoint(x: left, y: bottom))
+            if !hud.isVisible { hud.orderFrontRegardless() }
+        }
+    }
+
+    private func stopAutomatic() {
+        samplingTask?.cancel()
+        automaticActive = false
+        for ruler in rulers { ruler.setTickTone(manualContrast.fallback) }
+    }
+
+    private func requestAutomatic() {
+        guard samplingTask == nil, !captureRegions().isEmpty else { return }
+        if CGPreflightScreenCaptureAccess() {
+            startAutomatic()
+            return
+        }
+
+        // macOS may grant access immediately or offer to quit and reopen the app.
+        waitingForScreenRecording = true
+        defaults.set(true, forKey: Self.resumeAutomaticKey)
+        if CGRequestScreenCaptureAccess() {
+            startAutomatic()
+        } else {
+            resumeAutomaticIfAllowed()
+        }
+    }
+
+    private func resumeAutomaticIfAllowed() {
+        if waitingForScreenRecording, CGPreflightScreenCaptureAccess() { startAutomatic() }
+    }
+
+    private func startAutomatic() {
+        guard samplingTask == nil, !captureRegions().isEmpty else { return }
+        waitingForScreenRecording = false
+        defaults.removeObject(forKey: Self.resumeAutomaticKey)
+        samplingTask = Task { [weak self] in
+            await self?.sampleAutomaticContrast()
+            self?.samplingTask = nil
+        }
+    }
+
+    private func captureRegions() -> [CGDirectDisplayID: RulerCaptureRegion] {
+        var regions: [CGDirectDisplayID: RulerCaptureRegion] = [:]
+        for ruler in rulers {
+            guard let window = ruler.window, window.isVisible, window.isOnActiveSpace,
+                  let screen = window.screen, let id = displayID(for: screen) else { continue }
+            let clipped = window.frame.intersection(screen.frame).integral.intersection(screen.frame)
+            guard !clipped.isEmpty else { continue }
+            let area = regions[id]?.area.union(clipped) ?? clipped
+            regions[id] = RulerCaptureRegion(area: area, displayFrame: screen.frame)
+        }
+        return regions
+    }
+
+    private func sampleAutomaticContrast() async {
+        var captures: [CGDirectDisplayID: RulerScreenCapture] = [:]
+        var problem: String?
+        do {
+            // Let ScreenCaptureKit check its actual access once, rather than starting a second permission request.
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            try Task.checkCancellation()
+            guard let ownApp = content.applications.first(where: {
+                $0.processID == ProcessInfo.processInfo.processIdentifier
+            }) else {
+                Self.contrastLog.error("Could not find the PixelWindow overlay in shareable content")
+                return
+            }
+
+            let frameDeadline = ContinuousClock.now + .seconds(6)
+            while !Task.isCancelled {
+                if let stopped = captures.values.first(where: \.didStop) {
+                    if let error = stopped.stopError, (error as? SCStreamError)?.code != .userStopped {
+                        problem = error.localizedDescription
+                    }
+                    break
+                }
+                let regions = captureRegions()
+                guard !regions.isEmpty else { break }
+                for id in captures.keys.filter({ regions[$0] == nil }) {
+                    await captures.removeValue(forKey: id)?.stop()
+                }
+                for (id, region) in regions {
+                    try Task.checkCancellation()
+                    if let capture = captures[id] {
+                        try await capture.update(to: region)
+                    } else if let display = content.displays.first(where: { $0.displayID == id }) {
+                        let filter = SCContentFilter(display: display, excludingApplications: [ownApp], exceptingWindows: [])
+                        let capture = RulerScreenCapture()
+                        captures[id] = capture
+                        try await capture.start(filter: filter, region: region)
+                    }
+                }
+
+                try Task.checkCancellation()
+                if captures.values.contains(where: { $0.frame != nil }) {
+                    automaticActive = true
+                } else if !automaticActive, ContinuousClock.now > frameDeadline {
+                    problem = "Screen capture started, but no frames arrived for the ruler."
+                    break
+                }
+                for ruler in rulers {
+                    guard let window = ruler.window, window.isVisible, window.isOnActiveSpace,
+                          let screen = window.screen, let id = displayID(for: screen),
+                          let capture = captures[id], let frame = capture.frame, let region = capture.region else {
+                        if automaticActive { ruler.setAutomaticTickTone(nil) }
+                        continue
+                    }
+                    let backdrop = RulerBackdrop(frame: window.frame, capturedArea: region.area,
+                                                 fill: ruler.color.palette.fill, opacity: ruler.opacity)
+                    ruler.setAutomaticTickTone(backdrop.tone(in: frame, previous: ruler.lastAutomaticTone))
+                }
+                try await Task.sleep(for: .milliseconds(400))
+            }
+        } catch {
+            if !Task.isCancelled {
+                let failure = error as NSError
+                problem = "\(failure.domain) \(failure.code): \(failure.localizedDescription)"
+            }
+        }
+
+        automaticActive = false
+        for ruler in rulers { ruler.setTickTone(manualContrast.fallback) }
+        for capture in captures.values { await capture.stop() }
+        if !Task.isCancelled, let problem {
+            Self.contrastLog.error("Automatic contrast stopped: \(problem, privacy: .public)")
+        }
+    }
+
+    private func displayID(for screen: NSScreen) -> CGDirectDisplayID? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
+    private func installMainMenu() {
+        let bar = NSMenu()
+        let app = NSMenu(title: "PixelWindow")
+        app.addItem(withTitle: "About PixelWindow", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Hide PixelWindow", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Quit PixelWindow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        addMenu(app, to: bar)
+
+        let file = NSMenu(title: "File")
+        file.addItem(command("New Ruler", #selector(showNewRuler(_:)), key: "n"))
+        file.addItem(command("Close Window", #selector(closeWindow(_:)), key: "w"))
+        addMenu(file, to: bar)
+
+        let ruler = NSMenu(title: "Ruler")
+        addRulerCommands(to: ruler, for: nil)
+        addMenu(ruler, to: bar)
+
+        let window = NSMenu(title: "Window")
+        addMenu(window, to: bar)
+
+        let help = NSMenu(title: "Help")
+        help.addItem(command("PixelWindow Help", #selector(showHelp(_:))))
+        addMenu(help, to: bar)
+        NSApp.mainMenu = bar
+        NSApp.windowsMenu = window
+        NSApp.helpMenu = help
+    }
+
+    func makeContextMenu(for ruler: RulerWindowController?) -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(command("New Ruler", #selector(showNewRuler(_:)), ruler: ruler))
+        menu.addItem(.separator())
+        addRulerCommands(to: menu, for: ruler)
+        menu.addItem(.separator())
+        menu.addItem(command("Close Window", #selector(closeWindow(_:)), ruler: ruler))
+        menu.addItem(withTitle: "Quit PixelWindow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(command("PixelWindow Help", #selector(showHelp(_:))))
+        return menu
+    }
+
+    private func addRulerCommands(to menu: NSMenu, for ruler: RulerWindowController?) {
+        let fullScreen = command("Full Screen", #selector(toggleFullScreen(_:)), key: ruler == nil ? "f" : "", ruler: ruler)
+        fullScreen.keyEquivalentModifierMask = [.command, .control]
+        menu.addItem(fullScreen)
+        menu.addItem(command("Keep On Top", #selector(toggleKeepOnTop(_:)), ruler: ruler))
+
+        let colorMenu = NSMenu(title: "Color")
+        for color in RulerColor.allCases {
+            let item = command(color.title, #selector(selectColor(_:)), ruler: ruler)
+            item.identifier = NSUserInterfaceItemIdentifier(color.rawValue)
+            item.image = color.swatch
+            colorMenu.addItem(item)
+        }
+        addMenu(colorMenu, to: menu)
+
+        let contrastMenu = NSMenu(title: "Tick Contrast")
+        for mode in TickContrast.allCases {
+            let item = command(mode.title, #selector(selectContrast(_:)))
+            item.identifier = NSUserInterfaceItemIdentifier(mode.rawValue)
+            contrastMenu.addItem(item)
+        }
+        addMenu(contrastMenu, to: menu)
+
+        let presets = NSMenu(title: "Presets (pt)")
+        for preset in RulerPreset.allCases {
+            let item = command(preset.title, #selector(applyPreset(_:)), ruler: ruler)
+            item.tag = preset.rawValue
+            presets.addItem(item)
+        }
+        addMenu(presets, to: menu)
+
+        let copy = NSMenu(title: "Copy")
+        for dimension in CopyDimension.allCases {
+            let item = command(dimension.title, #selector(copyDimension(_:)), ruler: ruler)
+            item.tag = dimension.rawValue
+            copy.addItem(item)
+        }
+        addMenu(copy, to: menu)
+    }
+
+    private func addMenu(_ submenu: NSMenu, to parent: NSMenu) {
+        let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        parent.addItem(item)
+    }
+
+    private func command(_ title: String, _ action: Selector, key: String = "",
+                         ruler: RulerWindowController? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        item.representedObject = ruler
+        return item
+    }
+
+    private func targetRuler(for item: NSMenuItem) -> RulerWindowController? {
+        (item.representedObject as? RulerWindowController) ?? activeRuler ?? rulers.last
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let ruler = targetRuler(for: menuItem)
+        switch menuItem.action {
+        case #selector(toggleFullScreen(_:)):
+            menuItem.title = ruler?.fullScreenMenuTitle ?? "Full Screen"
+        case #selector(toggleKeepOnTop(_:)):
+            menuItem.state = ruler?.keepsOnTop == true ? .on : .off
+        case #selector(selectColor(_:)):
+            let isSelected = ruler.map { $0.color.rawValue == menuItem.identifier?.rawValue } ?? false
+            menuItem.state = isSelected ? .on : .off
+        case #selector(selectContrast(_:)):
+            if menuItem.identifier?.rawValue == TickContrast.automatic.rawValue {
+                if waitingForScreenRecording {
+                    menuItem.title = "Automatic (Screen Recording Required)"
+                } else if samplingTask != nil, !automaticActive {
+                    menuItem.title = "Starting Automatic…"
+                } else {
+                    menuItem.title = TickContrast.automatic.title
+                }
+                menuItem.state = automaticActive ? .on : .off
+                return samplingTask == nil && !rulers.isEmpty
+            }
+            menuItem.state = !automaticActive && manualContrast.rawValue == menuItem.identifier?.rawValue ? .on : .off
+            return true
+        case #selector(applyPreset(_:)), #selector(copyDimension(_:)):
+            break
+        case #selector(closeWindow(_:)):
+            return menuItem.representedObject != nil || NSApp.keyWindow != nil
+        default:
+            return true
+        }
+        return ruler != nil
+    }
+
+    @objc private func showNewRuler(_ sender: NSMenuItem) {
+        newRuler(from: targetRuler(for: sender))
+    }
+
+    @objc private func closeWindow(_ sender: NSMenuItem) {
+        if let ruler = sender.representedObject as? RulerWindowController {
+            ruler.close()
+        } else {
+            NSApp.keyWindow?.close()
+        }
+    }
+
+    @objc private func toggleFullScreen(_ sender: NSMenuItem) {
+        targetRuler(for: sender)?.toggleFullScreen()
+    }
+
+    @objc private func toggleKeepOnTop(_ sender: NSMenuItem) {
+        targetRuler(for: sender)?.toggleKeepOnTop()
+    }
+
+    @objc private func selectColor(_ sender: NSMenuItem) {
+        guard let identifier = sender.identifier, let color = RulerColor(rawValue: identifier.rawValue),
+              let ruler = targetRuler(for: sender) else { return }
+        ruler.setColor(color)
+        defaults.set(color.rawValue, forKey: Self.rulerColorKey)
+    }
+
+    @objc private func selectContrast(_ sender: NSMenuItem) {
+        guard let identifier = sender.identifier, let mode = TickContrast(rawValue: identifier.rawValue) else { return }
+        if mode == .automatic {
+            requestAutomatic()
+            return
+        }
+        manualContrast = mode
+        waitingForScreenRecording = false
+        defaults.removeObject(forKey: Self.resumeAutomaticKey)
+        defaults.set(mode.rawValue, forKey: Self.contrastKey)
+        stopAutomatic()
+    }
+
+    @objc private func applyPreset(_ sender: NSMenuItem) {
+        if let preset = RulerPreset(rawValue: sender.tag) { targetRuler(for: sender)?.applyPreset(preset) }
+    }
+
+    @objc private func copyDimension(_ sender: NSMenuItem) {
+        if let dimension = CopyDimension(rawValue: sender.tag) {
+            targetRuler(for: sender)?.copy(dimension, to: .general)
+        }
+    }
+
+    @objc private func showHelp(_ sender: NSMenuItem) {
+        help.showWindow(sender)
+    }
+}

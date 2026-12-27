@@ -1,0 +1,239 @@
+import AppKit
+
+private final class RulerWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+}
+
+final class RulerWindowController: NSWindowController, NSWindowDelegate {
+    weak var appDelegate: AppDelegate?
+    private let rulerView = RulerView()
+    private var frameBeforeFullScreen: CGRect?
+    private(set) var compactReadout: DimensionsHUD?
+    private(set) var opacity: CGFloat
+    private(set) var color: RulerColor
+    private(set) var keepsOnTop = false
+    private(set) var lastAutomaticTone: TickTone?
+
+    var fillsScreen: Bool { frameBeforeFullScreen != nil }
+    var fullScreenMenuTitle: String { fillsScreen ? "Exit Full Screen" : "Full Screen" }
+
+    init(frame: CGRect, opacity: CGFloat, color: RulerColor, appDelegate: AppDelegate) {
+        self.opacity = opacity
+        self.color = color
+        self.appDelegate = appDelegate
+
+        let ruler = RulerWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        ruler.title = "PixelWindow"
+        ruler.isOpaque = false
+        ruler.backgroundColor = .clear
+        ruler.hasShadow = false
+        ruler.isReleasedWhenClosed = false
+        ruler.isRestorable = false
+        ruler.isMovable = false
+        ruler.minSize = CGSize(width: RulerGeometry.minimumSize, height: RulerGeometry.minimumSize)
+        ruler.contentView = rulerView
+        ruler.initialFirstResponder = rulerView
+
+        super.init(window: ruler)
+        ruler.delegate = self
+        rulerView.controller = self
+        rulerView.palette = color.palette
+        rulerView.setAccessibilityElement(true)
+        rulerView.setAccessibilityRole(.group)
+        rulerView.setAccessibilityLabel("Screen ruler")
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("PixelWindow creates ruler windows programmatically")
+    }
+
+    func show() {
+        guard let window else { return }
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(rulerView)
+        updateReadout()
+    }
+
+    func changeOpacity(by delta: CGFloat) {
+        guard delta != 0 else { return }
+        opacity = min(1, max(0.08, opacity + delta))
+        rulerView.needsDisplay = true
+    }
+
+    func setColor(_ color: RulerColor) {
+        self.color = color
+        let palette = color.palette
+        rulerView.palette = palette
+        compactReadout?.setTint(palette.ink)
+    }
+
+    func setTickTone(_ tone: TickTone) {
+        lastAutomaticTone = nil
+        rulerView.tickTone = tone
+    }
+
+    func setAutomaticTickTone(_ tone: TickTone?) {
+        if let tone { lastAutomaticTone = tone }
+        rulerView.tickTone = lastAutomaticTone ?? .dark
+    }
+
+    func toggleKeepOnTop() {
+        keepsOnTop.toggle()
+        window?.level = keepsOnTop ? .floating : .normal
+    }
+
+    func toggleFullScreen() {
+        guard let window else { return }
+        if let previousFrame = frameBeforeFullScreen {
+            frameBeforeFullScreen = nil
+            window.setFrame(previousFrame, display: true)
+        } else if let screen = window.screen ?? NSScreen.main {
+            frameBeforeFullScreen = window.frame
+            window.setFrame(screen.frame, display: true)
+        }
+
+        window.invalidateCursorRects(for: rulerView)
+        updateReadout()
+    }
+
+    func applyPreset(_ preset: RulerPreset) {
+        guard let window else { return }
+        if fillsScreen { toggleFullScreen() }
+        window.setFrame(RulerGeometry.resizedFrame(window.frame, to: preset.size), display: true)
+    }
+
+    func copy(_ dimension: CopyDimension, to pasteboard: NSPasteboard) {
+        let value = dimension.value(points: rulerView.pointDimensions, backing: rulerView.backingDimensions)
+        pasteboard.clearContents()
+        pasteboard.setString(String(value), forType: .string)
+    }
+
+    func handleKey(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let resizes = flags.contains(.option) || flags.contains(.control)
+        if flags.contains(.control) && event.charactersIgnoringModifiers?.lowercased() == "n" {
+            appDelegate?.newRuler(from: self)
+            return true
+        }
+        if event.charactersIgnoringModifiers == "\u{1b}", fillsScreen {
+            toggleFullScreen()
+            return true
+        }
+        guard !fillsScreen, let window, let key = event.specialKey else { return false }
+
+        let step: CGFloat = flags.contains(.shift) ? 5 : 1
+        let delta: CGPoint
+        switch key {
+        case .leftArrow: delta = CGPoint(x: -step, y: 0)
+        case .rightArrow: delta = CGPoint(x: step, y: 0)
+        case .upArrow: delta = CGPoint(x: 0, y: step)
+        case .downArrow: delta = CGPoint(x: 0, y: -step)
+        default: return false
+        }
+
+        let frame = window.frame
+        let newFrame = resizes
+            ? RulerGeometry.resizedFrame(frame, to: CGSize(width: frame.width + delta.x, height: frame.height - delta.y))
+            : frame.offsetBy(dx: delta.x, dy: delta.y)
+        window.setFrame(newFrame, display: true)
+        return true
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        appDelegate?.activeRuler = self
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        window?.invalidateCursorRects(for: rulerView)
+        updateReadout()
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        rulerView.needsDisplay = true
+    }
+
+    func windowDidChangeBackingProperties(_ notification: Notification) {
+        updateReadout()
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) {
+        updateReadout()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        compactReadout?.close()
+        compactReadout = nil
+        appDelegate?.remove(self)
+    }
+
+    func screenConfigurationDidChange() {
+        if fillsScreen, let screen = window?.screen ?? NSScreen.main {
+            window?.setFrame(screen.frame, display: true)
+        }
+        updateReadout()
+    }
+
+    private func updateReadout() {
+        rulerView.needsDisplay = true
+        rulerView.setAccessibilityValue(rulerView.pointReadout)
+
+        if rulerView.needsCompactReadout {
+            if compactReadout == nil {
+                compactReadout = DimensionsHUD(tint: rulerView.palette.ink)
+            }
+            compactReadout?.text = rulerView.pointReadout
+        } else if let hud = compactReadout {
+            hud.close()
+            compactReadout = nil
+        }
+
+        appDelegate?.layoutReadouts()
+    }
+}
+
+final class DimensionsHUD: NSPanel {
+    static let size = CGSize(width: 132, height: 30)
+    private let label = NSTextField(labelWithString: "")
+
+    var text: String {
+        get { label.stringValue }
+        set { label.stringValue = newValue }
+    }
+
+    init(tint: NSColor) {
+        super.init(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        backgroundColor = .clear
+        isOpaque = false
+        isReleasedWhenClosed = false
+        level = .floating
+        hidesOnDeactivate = false
+        ignoresMouseEvents = true
+        isExcludedFromWindowsMenu = true
+
+        let background = NSView(frame: CGRect(origin: .zero, size: Self.size))
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 6
+        label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        label.textColor = .white
+        label.alignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        background.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerYAnchor.constraint(equalTo: background.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -6),
+        ])
+        contentView = background
+        setTint(tint)
+    }
+
+    func setTint(_ color: NSColor) {
+        contentView?.layer?.backgroundColor = color.withAlphaComponent(0.92).cgColor
+    }
+}

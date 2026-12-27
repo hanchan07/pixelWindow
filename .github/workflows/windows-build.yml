@@ -2,6 +2,11 @@ name: PixelWindow Windows build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/windows-wpf]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows-build.yml'
   pull_request:
     paths:
       - 'windows/**'

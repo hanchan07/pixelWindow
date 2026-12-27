@@ -3,10 +3,15 @@ import OSLog
 import ScreenCaptureKit
 
 private enum DockIcon: String, CaseIterable {
-    case orange, purple
+    case followRulerColor, orange, purple, blue, green, red, gray
 
-    var title: String { rawValue.capitalized }
-    var resourceName: String { self == .orange ? "PixelWindowOrange" : "PixelWindowPurple" }
+    var title: String { self == .followRulerColor ? "Follow Ruler Color" : rawValue.capitalized }
+
+    func resourceName(for rulerColor: RulerColor) -> String {
+        let rulerIconColor = rulerColor == .classic ? "purple" : rulerColor.rawValue
+        let iconColor = self == .followRulerColor ? rulerIconColor : rawValue
+        return "PixelWindow\(iconColor.capitalized)"
+    }
 }
 
 @main
@@ -21,20 +26,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let contrastLog = Logger(subsystem: "local.pixelwindow", category: "Automatic Contrast")
     private var manualContrast: TickContrast
     private var tickStyle: RulerTickStyle
-    private var dockIcon: DockIcon = .orange
+    private var dockIcon: DockIcon
+    private var displayedDockIconResource: String?
     private var waitingForScreenRecording: TickContrast?
     private var automaticMode: TickContrast?
     private var automaticActive = false
     private var samplingTask: Task<Void, Never>?
     private var rulers: [RulerWindowController] = []
     private lazy var help = HelpWindowController()
-    weak var activeRuler: RulerWindowController?
+    weak var activeRuler: RulerWindowController? {
+        didSet { updateDockIcon() }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let savedContrast = defaults.string(forKey: Self.contrastKey).flatMap(TickContrast.init(rawValue:)) ?? .twoTone
         manualContrast = savedContrast.isAutomatic ? .twoTone : savedContrast
         tickStyle = defaults.string(forKey: Self.tickStyleKey).flatMap(RulerTickStyle.init(rawValue:)) ?? .standard
+        dockIcon = defaults.string(forKey: Self.dockIconKey).flatMap(DockIcon.init(rawValue:)) ?? .orange
         super.init()
     }
 
@@ -49,9 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
-        let savedIcon = defaults.string(forKey: Self.dockIconKey).flatMap(DockIcon.init(rawValue:))
-        applyDockIcon(savedIcon ?? .orange)
         newRuler(from: nil)
+        updateDockIcon()
         NSApp.activate()
         let savedMode = defaults.string(forKey: Self.resumeAutomaticKey).flatMap(TickContrast.init(rawValue:))
         let requestedMode = savedMode ?? (defaults.bool(forKey: Self.resumeAutomaticKey) ? .automatic : nil)
@@ -297,6 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let item = command(icon.title, #selector(selectDockIcon(_:)))
             item.identifier = NSUserInterfaceItemIdentifier(icon.rawValue)
             iconMenu.addItem(item)
+            if icon == .followRulerColor { iconMenu.addItem(.separator()) }
         }
         addMenu(iconMenu, to: app)
         app.addItem(.separator())
@@ -443,17 +452,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return ruler != nil
     }
 
-    private func applyDockIcon(_ icon: DockIcon) {
-        guard let url = Bundle.main.url(forResource: icon.resourceName, withExtension: "icns"),
+    private func updateDockIcon() {
+        let color = (activeRuler ?? rulers.last)?.color ?? .orange
+        let resourceName = dockIcon.resourceName(for: color)
+        guard resourceName != displayedDockIconResource,
+              let url = Bundle.main.url(forResource: resourceName, withExtension: "icns"),
               let image = NSImage(contentsOf: url) else { return }
         NSApp.applicationIconImage = image
-        dockIcon = icon
+        displayedDockIconResource = resourceName
     }
 
     @objc private func selectDockIcon(_ sender: NSMenuItem) {
         guard let identifier = sender.identifier, let icon = DockIcon(rawValue: identifier.rawValue) else { return }
-        applyDockIcon(icon)
-        defaults.set(dockIcon.rawValue, forKey: Self.dockIconKey)
+        dockIcon = icon
+        defaults.set(icon.rawValue, forKey: Self.dockIconKey)
+        updateDockIcon()
     }
 
     @objc private func showAbout(_ sender: NSMenuItem) {
@@ -489,6 +502,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
               let ruler = targetRuler(for: sender) else { return }
         ruler.setColor(color)
         defaults.set(color.rawValue, forKey: Self.rulerColorKey)
+        updateDockIcon()
     }
 
     @objc private func selectContrast(_ sender: NSMenuItem) {

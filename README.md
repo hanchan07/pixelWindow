@@ -26,7 +26,7 @@ The release build uses local ad hoc signing. Distribution requires Developer ID 
 | Move or resize by five points | Hold Shift with the arrow keys |
 | Change opacity | Scroll over the ruler |
 | Change a ruler's color | Choose **Color** in the **Ruler** menu or the right-click menu |
-| Change the Dock icon | Choose **Orange** or **Purple** under **PixelWindow → Dock Icon** |
+| Change the Dock icon | Choose **Follow Ruler Color** or a fixed color under **PixelWindow → Dock Icon** |
 | Change tick contrast | Choose **Tick Contrast** in the **Ruler** menu or the right-click menu |
 | Open ruler commands | Right-click, Control-click, or use the **Ruler** menu |
 | Duplicate the active ruler | Command-N or Control-N |
@@ -38,7 +38,7 @@ The **Ruler** menu also lets you keep individual rulers on top, apply size prese
 
 Orange is the initial color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler. Duplicates inherit its color, and the app opens in the last color you picked.
 
-The Dock icon choice carries over between launches and also applies to the About panel. Finder uses the bundled orange icon.
+**Follow Ruler Color** matches the active ruler and uses purple for **Classic**. You can also choose any of the six icons as a fixed color. The Dock icon choice carries over between launches and also applies to the About panel. Finder uses the bundled orange icon.
 
 **Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke. **Light** uses white ticks. **Dark** uses black ticks.
 

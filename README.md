@@ -2,7 +2,9 @@
 
 PixelWindow is a translucent desktop ruler originally created by Christian Cantrell as an Adobe AIR app. The native macOS port uses Swift and AppKit. A native Windows port is planned. The original Adobe AIR source is in `originalActionScript/`, and the macOS project is in `macOS/`.
 
-![Two translucent PixelWindow rulers in Orange and Classic purple, with point and Retina backing-pixel readouts.](docs/screenshots/rulers.png)
+<picture>
+  <img src="docs/screenshots/rulers.png" alt="Two translucent PixelWindow rulers in Orange and Classic purple, with point and Retina backing-pixel readouts." width="920">
+</picture>
 
 ## Download PixelWindow 2.1.1
 

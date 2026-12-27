@@ -32,6 +32,13 @@ enum TickContrast: String, CaseIterable {
 }
 
 struct RulerCaptureFrame: Sendable {
+    struct Pixel {
+        let red: UInt8
+        let green: UInt8
+        let blue: UInt8
+        let alpha: UInt8
+    }
+
     let width: Int
     let height: Int
     private let stride: Int
@@ -44,22 +51,43 @@ struct RulerCaptureFrame: Sendable {
         width = CVPixelBufferGetWidth(pixels)
         height = CVPixelBufferGetHeight(pixels)
         stride = CVPixelBufferGetBytesPerRow(pixels)
-        guard width > 0, height > 0, stride >= width * 4,
+        let (byteCount, overflow) = stride.multipliedReportingOverflow(by: height)
+        guard (1...RulerCaptureRegion.maximumSampleDimension).contains(width),
+              (1...RulerCaptureRegion.maximumSampleDimension).contains(height), stride >= width * 4,
+              !overflow, byteCount <= CVPixelBufferGetDataSize(pixels),
               let address = CVPixelBufferGetBaseAddress(pixels) else { return nil }
-        bytes = Array(UnsafeBufferPointer(start: address.assumingMemoryBound(to: UInt8.self), count: stride * height))
+        bytes = Array(UnsafeBufferPointer(start: address.assumingMemoryBound(to: UInt8.self), count: byteCount))
     }
 
-    func rgb(x: Int, y: Int) -> (red: CGFloat, green: CGFloat, blue: CGFloat)? {
+    func pixel(x: Int, y: Int) -> Pixel? {
+        guard (0..<width).contains(x), (0..<height).contains(y) else { return nil }
         let index = y * stride + x * 4
-        let alpha = CGFloat(bytes[index + 3])
+        let alpha = bytes[index + 3]
         guard alpha >= 242 else { return nil }
-        return (CGFloat(bytes[index + 2]) / alpha, CGFloat(bytes[index + 1]) / alpha, CGFloat(bytes[index]) / alpha)
+        return Pixel(red: bytes[index + 2], green: bytes[index + 1], blue: bytes[index], alpha: alpha)
     }
 }
 
 struct RulerCaptureRegion: Equatable {
+    static let maximumSampleDimension = 256
     let area: CGRect
     let displayFrame: CGRect
+
+    static func regions(for windows: [CGRect], on displays: [(id: CGDirectDisplayID, frame: CGRect)])
+        -> [CGDirectDisplayID: RulerCaptureRegion] {
+        var result: [CGDirectDisplayID: RulerCaptureRegion] = [:]
+        for (id, display) in displays {
+            var area = CGRect.null
+            for window in windows {
+                let intersection = window.intersection(display)
+                if !intersection.isEmpty { area = area.union(intersection) }
+            }
+            if !area.isEmpty {
+                result[id] = RulerCaptureRegion(area: area.integral.intersection(display), displayFrame: display)
+            }
+        }
+        return result
+    }
 
     var sourceRect: CGRect {
         CGRect(x: area.minX - displayFrame.minX, y: displayFrame.maxY - area.maxY,
@@ -69,7 +97,7 @@ struct RulerCaptureRegion: Equatable {
     func makeConfiguration() -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         configuration.sourceRect = sourceRect
-        let scale = min(1, 256 / max(area.width, area.height, 1))
+        let scale = min(1, CGFloat(Self.maximumSampleDimension) / max(area.width, area.height, 1))
         configuration.width = max(2, Int((area.width * scale).rounded()))
         configuration.height = max(2, Int((area.height * scale).rounded()))
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
@@ -159,14 +187,23 @@ struct RulerBackdrop {
     let capturedArea: CGRect
     private let visibleFraction: CGFloat
     private let tint: (red: CGFloat, green: CGFloat, blue: CGFloat)
+    private let luminanceByChannel: [(red: CGFloat, green: CGFloat, blue: CGFloat)]
 
     init(frame: CGRect, capturedArea: CGRect, fill: NSColor, opacity: CGFloat) {
         self.frame = frame
         self.capturedArea = capturedArea
-        visibleFraction = 1 - opacity
+        let visibleFraction = 1 - opacity
+        self.visibleFraction = visibleFraction
         let rgb = fill.usingColorSpace(.sRGB)
-        tint = ((rgb?.redComponent ?? 0) * opacity, (rgb?.greenComponent ?? 0) * opacity,
-                (rgb?.blueComponent ?? 0) * opacity)
+        let red = (rgb?.redComponent ?? 0) * opacity
+        let green = (rgb?.greenComponent ?? 0) * opacity
+        let blue = (rgb?.blueComponent ?? 0) * opacity
+        tint = (red, green, blue)
+        luminanceByChannel = (0...255).map { value in
+            let base = CGFloat(value) / 255 * visibleFraction
+            return (0.2126 * Self.linear(base + red), 0.7152 * Self.linear(base + green),
+                    0.0722 * Self.linear(base + blue))
+        }
     }
 
     func tone(in sample: RulerCaptureFrame, previous: TickTone?) -> TickTone? {
@@ -182,7 +219,8 @@ struct RulerBackdrop {
                 CGPoint(x: inset.minX, y: y), CGPoint(x: inset.maxX, y: y),
             ]
         }
-        return tone(in: sample, at: points, previous: previous)
+        var values = points.compactMap { luminance(in: sample, at: $0) }
+        return tone(of: &values, previous: previous)
     }
 
     func localTone(in sample: RulerCaptureFrame, over rect: CGRect) -> TickTone? {
@@ -190,25 +228,34 @@ struct RulerBackdrop {
         guard !area.isEmpty else { return nil }
         // A small neighborhood keeps isolated pixels from flipping an entire mark or glyph.
         let fractions: [CGFloat] = [0.2, 0.5, 0.8]
-        let points = fractions.flatMap { x in
-            fractions.map { y in
-                CGPoint(x: area.minX + x * area.width, y: area.minY + y * area.height)
+        var values: [CGFloat] = []
+        values.reserveCapacity(9)
+        for x in fractions {
+            for y in fractions {
+                let point = CGPoint(x: area.minX + x * area.width, y: area.minY + y * area.height)
+                if let value = luminance(in: sample, at: point) { values.append(value) }
             }
         }
-        return tone(in: sample, at: points, previous: nil)
+        return tone(of: &values, previous: nil)
     }
 
-    private func tone(in sample: RulerCaptureFrame, at points: [CGPoint], previous: TickTone?) -> TickTone? {
-        let values = points.compactMap { point -> CGFloat? in
-            let x = min(sample.width - 1, Int((point.x - capturedArea.minX) / capturedArea.width * CGFloat(sample.width)))
-            let y = min(sample.height - 1, Int((capturedArea.maxY - point.y) / capturedArea.height * CGFloat(sample.height)))
-            guard let pixel = sample.rgb(x: x, y: y) else { return nil }
-            return 0.2126 * linear(pixel.red * visibleFraction + tint.red)
-                + 0.7152 * linear(pixel.green * visibleFraction + tint.green)
-                + 0.0722 * linear(pixel.blue * visibleFraction + tint.blue)
-        }.sorted()
+    private func luminance(in sample: RulerCaptureFrame, at point: CGPoint) -> CGFloat? {
+        let x = min(sample.width - 1, Int((point.x - capturedArea.minX) / capturedArea.width * CGFloat(sample.width)))
+        let y = min(sample.height - 1, Int((capturedArea.maxY - point.y) / capturedArea.height * CGFloat(sample.height)))
+        guard let pixel = sample.pixel(x: x, y: y) else { return nil }
+        if pixel.alpha == 255 {
+            return luminanceByChannel[Int(pixel.red)].red + luminanceByChannel[Int(pixel.green)].green
+                + luminanceByChannel[Int(pixel.blue)].blue
+        }
+        let alpha = CGFloat(pixel.alpha)
+        return 0.2126 * Self.linear(CGFloat(pixel.red) / alpha * visibleFraction + tint.red)
+            + 0.7152 * Self.linear(CGFloat(pixel.green) / alpha * visibleFraction + tint.green)
+            + 0.0722 * Self.linear(CGFloat(pixel.blue) / alpha * visibleFraction + tint.blue)
+    }
 
+    private func tone(of values: inout [CGFloat], previous: TickTone?) -> TickTone? {
         guard !values.isEmpty else { return nil }
+        values.sort()
         let middle = values.count / 2
         let median = (values[(values.count - 1) / 2] + values[middle]) / 2
         // Favor white on shaded backgrounds and hold the previous choice near the cutoff.
@@ -220,17 +267,34 @@ struct RulerBackdrop {
         }
     }
 
-    private func linear(_ channel: CGFloat) -> CGFloat {
+    private static func linear(_ channel: CGFloat) -> CGFloat {
         channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
     }
 }
 
 @MainActor
 struct LocalRulerContrast {
-    let backdrop: RulerBackdrop
-    let sample: RulerCaptureFrame
+    struct Sample {
+        let backdrop: RulerBackdrop
+        let frame: RulerCaptureFrame
+
+        func overlap(with rect: CGRect) -> CGFloat {
+            let intersection = backdrop.capturedArea.intersection(rect)
+            return intersection.width * intersection.height
+        }
+    }
+
+    let samples: [Sample]
+
+    func uniformTone(previous: TickTone?) -> TickTone? {
+        guard let ruler = samples.first?.backdrop.frame,
+              let sample = samples.max(by: { $0.overlap(with: ruler) < $1.overlap(with: ruler) }) else { return nil }
+        return sample.backdrop.tone(in: sample.frame, previous: previous)
+    }
 
     func tone(over rect: CGRect) -> TickTone? {
-        backdrop.localTone(in: sample, over: rect)
+        // At a display boundary, follow the display that contains most of the mark.
+        guard let sample = samples.max(by: { $0.overlap(with: rect) < $1.overlap(with: rect) }) else { return nil }
+        return sample.backdrop.localTone(in: sample.frame, over: rect)
     }
 }

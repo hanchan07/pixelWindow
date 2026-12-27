@@ -53,7 +53,7 @@ After you quit, PixelWindow reopens the rulers you left open with their position
 
 **Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke. **Light** uses white ticks. **Dark** uses black ticks.
 
-Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample a cropped region around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. PixelWindow remembers both Automatic modes across launches and resumes the saved mode when Screen Recording access is available. If access remains off, capture stops, or you hide PixelWindow, the app uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
+Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample cropped regions around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. PixelWindow remembers both Automatic modes across launches and resumes the saved mode when rulers become visible again or the display configuration changes. If access is unavailable or capture is stopped from the system menu, PixelWindow uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
 
 Choose **Automatic (Local)** when a ruler spans light and dark backgrounds. Tick marks, border segments, and characters use white or black according to the brightness behind them. The compact readout also uses its own background.
 
@@ -72,6 +72,15 @@ The original Control-arrow shortcuts also resize when macOS delivers those keys 
 Ticks, keyboard steps, and presets use macOS points. On Retina displays, the center also shows backing pixels when space permits. **Copy** offers both units at every size. Backing pixels describe the rendered window surface. macOS can scale that surface when presenting it on the physical display.
 
 ## Manual verification
+
+The Automatic contrast checks use synthetic display data and run without Screen Recording permission.
+
+```sh
+mkdir -p build
+xcrun swiftc -swift-version 6 macOS/PixelWindow/RulerContrast.swift \
+  macOS/Tests/RulerContrastChecks.swift -o build/ruler-contrast-checks
+build/ruler-contrast-checks
+```
 
 - Launch the app without a saved session and check for a translucent 300 × 300 pt ruler with marks on all four sides.
 - Drag the center, then each edge and corner. Resize below the size of the center label, open a second small ruler, and check that the two readouts stack and disappear as the rulers grow or close.

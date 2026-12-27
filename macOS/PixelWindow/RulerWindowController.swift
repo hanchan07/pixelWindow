@@ -115,7 +115,7 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func setLocalAutomaticContrast(_ contrast: LocalRulerContrast, compactTone: TickTone?) {
-        if let tone = contrast.backdrop.tone(in: contrast.sample, previous: lastAutomaticTone) {
+        if let tone = contrast.uniformTone(previous: lastAutomaticTone) {
             lastAutomaticTone = tone
         }
         setContrast(tickTone: lastAutomaticTone ?? .dark, automatic: true, local: contrast)

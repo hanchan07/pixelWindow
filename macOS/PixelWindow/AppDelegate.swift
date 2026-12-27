@@ -14,6 +14,11 @@ private enum DockIcon: String, CaseIterable {
     }
 }
 
+private struct RulerSession: Codable {
+    let rulers: [RulerWindowState]
+    let activeRulerIndex: Int?
+}
+
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
@@ -22,13 +27,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let dockIconKey = "dockIcon"
     private static let tickStyleKey = "tickStyle"
     private static let contrastKey = "tickContrast"
+    private static let automaticContrastKey = "automaticContrastMode"
     private static let resumeAutomaticKey = "resumeAutomaticAfterScreenRecordingAccess"
+    private static let rulerSessionKey = "rulerSession"
     private static let contrastLog = Logger(subsystem: "local.pixelwindow", category: "Automatic Contrast")
     private var manualContrast: TickContrast
     private var tickStyle: RulerTickStyle
     private var dockIcon: DockIcon
     private var displayedDockIconResource: String?
     private var waitingForScreenRecording: TickContrast?
+    private var requestedScreenRecordingThisLaunch = false
     private var automaticMode: TickContrast?
     private var automaticActive = false
     private var samplingTask: Task<Void, Never>?
@@ -58,13 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
-        newRuler(from: nil)
+        restoreRulers()
+        if rulers.isEmpty { newRuler(from: nil) }
         updateDockIcon()
+        restoreAutomaticPreference()
         NSApp.activate()
-        let savedMode = defaults.string(forKey: Self.resumeAutomaticKey).flatMap(TickContrast.init(rawValue:))
-        let requestedMode = savedMode ?? (defaults.bool(forKey: Self.resumeAutomaticKey) ? .automatic : nil)
-        defaults.removeObject(forKey: Self.resumeAutomaticKey)
-        if let requestedMode, requestedMode.isAutomatic, CGPreflightScreenCaptureAccess() { startAutomatic(requestedMode) }
+        DispatchQueue.main.async { [weak self] in self?.resumeAutomaticIfAllowed() }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -72,6 +79,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        let openRulers = rulers.compactMap { ruler in ruler.sessionState.map { (ruler, $0) } }
+        let session = RulerSession(rulers: openRulers.map(\.1),
+                                   activeRulerIndex: openRulers.firstIndex { $0.0 === activeRuler })
+        if let data = try? PropertyListEncoder().encode(session) {
+            defaults.set(data, forKey: Self.rulerSessionKey)
+        }
+    }
 
     func applicationDidHide(_ notification: Notification) {
         stopAutomatic()
@@ -98,8 +114,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             height: size.height
         )
         let savedColor = defaults.string(forKey: Self.rulerColorKey).flatMap(RulerColor.init(rawValue:))
-        let ruler = RulerWindowController(frame: frame, opacity: source?.opacity ?? 0.4,
-                                          color: source?.color ?? savedColor ?? .orange, appDelegate: self)
+        openRuler(frame: frame, opacity: source?.opacity ?? 0.4, color: source?.color ?? savedColor ?? .orange)
+    }
+
+    private func restoreRulers() {
+        guard let data = defaults.data(forKey: Self.rulerSessionKey),
+              let session = try? PropertyListDecoder().decode(RulerSession.self, from: data) else { return }
+        let mainArea = NSScreen.main?.visibleFrame
+        let workAreas = [mainArea].compactMap { $0 } + NSScreen.screens.map(\.visibleFrame).filter { $0 != mainArea }
+        var restoredActiveRuler: RulerWindowController?
+        for (index, state) in session.rulers.enumerated() {
+            guard RulerGeometry.isValidFrame(state.frame), state.opacity.isFinite else { continue }
+            let previousFrame = state.frameBeforeFullScreen.flatMap { frame in
+                RulerGeometry.isValidFrame(frame) ? RulerGeometry.reachableFrame(frame, in: workAreas) : nil
+            }
+            let ruler = openRuler(frame: RulerGeometry.reachableFrame(state.frame, in: workAreas),
+                                  opacity: min(1, max(0.08, state.opacity)), color: state.color,
+                                  keepsOnTop: state.keepsOnTop, frameBeforeFullScreen: previousFrame)
+            if index == session.activeRulerIndex { restoredActiveRuler = ruler }
+        }
+        if let restoredActiveRuler {
+            restoredActiveRuler.show()
+            activeRuler = restoredActiveRuler
+        }
+    }
+
+    @discardableResult
+    private func openRuler(frame: CGRect, opacity: CGFloat, color: RulerColor, keepsOnTop: Bool = false,
+                           frameBeforeFullScreen: CGRect? = nil) -> RulerWindowController {
+        let ruler = RulerWindowController(frame: frame, opacity: opacity, color: color, appDelegate: self,
+                                          keepsOnTop: keepsOnTop, frameBeforeFullScreen: frameBeforeFullScreen)
         rulers.append(ruler)
         ruler.setTickStyle(tickStyle)
         if automaticActive {
@@ -108,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             ruler.setTickTone(manualContrast.fallback)
         }
         ruler.show()
+        if ruler.fillsScreen { ruler.screenConfigurationDidChange() }
+        return ruler
     }
 
     func remove(_ ruler: RulerWindowController) {
@@ -147,6 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func requestAutomatic(_ mode: TickContrast) {
+        defaults.set(mode.rawValue, forKey: Self.automaticContrastKey)
         if automaticActive {
             automaticMode = mode
             return
@@ -158,15 +205,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
 
         // macOS may grant access immediately or offer to quit and reopen the app.
-        let isSwitchingPendingMode = waitingForScreenRecording != nil && waitingForScreenRecording != mode
+        let isSwitchingPendingMode = requestedScreenRecordingThisLaunch
+            && waitingForScreenRecording != nil && waitingForScreenRecording != mode
         waitingForScreenRecording = mode
-        defaults.set(mode.rawValue, forKey: Self.resumeAutomaticKey)
         guard !isSwitchingPendingMode else { return }
+        requestedScreenRecordingThisLaunch = true
         if CGRequestScreenCaptureAccess() {
             startAutomatic(mode)
         } else {
             resumeAutomaticIfAllowed()
         }
+    }
+
+    private func restoreAutomaticPreference() {
+        let savedMode = defaults.string(forKey: Self.automaticContrastKey).flatMap(TickContrast.init(rawValue:))
+        let pendingMode = defaults.string(forKey: Self.resumeAutomaticKey).flatMap(TickContrast.init(rawValue:))
+            ?? (defaults.bool(forKey: Self.resumeAutomaticKey) ? .automatic : nil)
+        defaults.removeObject(forKey: Self.resumeAutomaticKey)
+        guard let mode = savedMode ?? pendingMode, mode.isAutomatic else { return }
+        waitingForScreenRecording = mode
+        if savedMode == nil { defaults.set(mode.rawValue, forKey: Self.automaticContrastKey) }
     }
 
     private func resumeAutomaticIfAllowed() {
@@ -177,7 +235,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard samplingTask == nil, !captureRegions().isEmpty else { return }
         waitingForScreenRecording = nil
         automaticMode = mode
-        defaults.removeObject(forKey: Self.resumeAutomaticKey)
         samplingTask = Task { [weak self] in
             await self?.sampleAutomaticContrast()
             self?.samplingTask = nil
@@ -513,7 +570,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         manualContrast = mode
         waitingForScreenRecording = nil
-        defaults.removeObject(forKey: Self.resumeAutomaticKey)
+        defaults.removeObject(forKey: Self.automaticContrastKey)
         defaults.set(mode.rawValue, forKey: Self.contrastKey)
         stopAutomatic()
     }

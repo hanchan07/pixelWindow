@@ -9,6 +9,14 @@ private final class RulerWindow: NSWindow {
     }
 }
 
+struct RulerWindowState: Codable {
+    let frame: CGRect
+    let opacity: CGFloat
+    let color: RulerColor
+    let keepsOnTop: Bool
+    let frameBeforeFullScreen: CGRect?
+}
+
 final class RulerWindowController: NSWindowController, NSWindowDelegate {
     weak var appDelegate: AppDelegate?
     private let rulerView = RulerView()
@@ -16,16 +24,25 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
     private(set) var compactReadout: DimensionsHUD?
     private(set) var opacity: CGFloat
     private(set) var color: RulerColor
-    private(set) var keepsOnTop = false
+    private(set) var keepsOnTop: Bool
     private(set) var lastAutomaticTone: TickTone?
 
     var fillsScreen: Bool { frameBeforeFullScreen != nil }
     var fullScreenMenuTitle: String { fillsScreen ? "Exit Full Screen" : "Full Screen" }
 
-    init(frame: CGRect, opacity: CGFloat, color: RulerColor, appDelegate: AppDelegate) {
+    var sessionState: RulerWindowState? {
+        guard let window else { return nil }
+        return RulerWindowState(frame: window.frame, opacity: opacity, color: color, keepsOnTop: keepsOnTop,
+                                frameBeforeFullScreen: frameBeforeFullScreen)
+    }
+
+    init(frame: CGRect, opacity: CGFloat, color: RulerColor, appDelegate: AppDelegate,
+         keepsOnTop: Bool = false, frameBeforeFullScreen: CGRect? = nil) {
         self.opacity = opacity
         self.color = color
         self.appDelegate = appDelegate
+        self.keepsOnTop = keepsOnTop
+        self.frameBeforeFullScreen = frameBeforeFullScreen
 
         let ruler = RulerWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         ruler.title = "PixelWindow"
@@ -35,6 +52,7 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
         ruler.isReleasedWhenClosed = false
         ruler.isRestorable = false
         ruler.isMovable = false
+        ruler.level = keepsOnTop ? .floating : .normal
         ruler.minSize = CGSize(width: RulerGeometry.minimumSize, height: RulerGeometry.minimumSize)
         ruler.contentView = rulerView
         ruler.initialFirstResponder = rulerView

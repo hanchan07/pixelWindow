@@ -25,6 +25,25 @@ enum RulerGeometry {
     static let minimumSize: CGFloat = 15
     static let grip: CGFloat = 20
 
+    static func isValidFrame(_ frame: CGRect) -> Bool {
+        frame.size.width >= minimumSize && frame.size.height >= minimumSize
+            && frame.minX.isFinite && frame.minY.isFinite && frame.maxX.isFinite && frame.maxY.isFinite
+    }
+
+    static func reachableFrame(_ frame: CGRect, in workAreas: [CGRect]) -> CGRect {
+        let reachableWidth = min(frame.width, 40)
+        let reachableHeight = min(frame.height, 40)
+        if workAreas.contains(where: { area in
+            let visible = frame.intersection(area)
+            return visible.width >= reachableWidth && visible.height >= reachableHeight
+        }) { return frame }
+
+        guard let area = workAreas.first else { return frame }
+        let left = min(max(frame.minX, area.minX), area.maxX - min(reachableWidth, area.width))
+        let top = max(min(frame.maxY, area.maxY), area.minY + min(reachableHeight, area.height))
+        return CGRect(x: left, y: top - frame.height, width: frame.width, height: frame.height)
+    }
+
     // The view has its origin at the top left. Split overlapping grips in half
     // so both sides remain reachable when a ruler is narrower than two grips.
     static func edges(at point: CGPoint, in size: CGSize) -> RulerEdges {

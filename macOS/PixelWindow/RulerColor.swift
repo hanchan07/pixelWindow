@@ -1,6 +1,6 @@
 import AppKit
 
-enum RulerColor: String, CaseIterable {
+enum RulerColor: String, CaseIterable, Codable {
     case orange, classic, blue, green, red, gray
 
     struct Palette {

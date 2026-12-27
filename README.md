@@ -36,13 +36,15 @@ The release build uses local ad hoc signing. Distribution requires Developer ID 
 
 The **Ruler** menu also lets you keep individual rulers on top, apply size presets, and copy width or height as plain text. When the ruler is too small for its dimensions to fit, the readout moves to the top of the display.
 
-Orange is the initial color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler. Duplicates inherit its color, and the app opens in the last color you picked.
+Orange is the initial color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler, and duplicates inherit its color.
+
+After you quit, PixelWindow reopens the rulers you left open with their positions, dimensions, colors, opacity, and **Keep On Top** settings. If a saved ruler is out of reach on the connected displays, PixelWindow moves it into reach at the same size. If you closed every ruler, the next launch opens a new one in your last selected color.
 
 **Follow Ruler Color** is the default. It matches the active ruler and uses purple for **Classic**. You can also choose any of the six icons as a fixed color. The Dock icon choice carries over between launches and also applies to the About panel. Finder uses the bundled orange icon.
 
 **Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke. **Light** uses white ticks. **Dark** uses black ticks.
 
-Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample a cropped region around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. If macOS asks to quit and reopen after approval, PixelWindow resumes the pending request once after reopening. If access remains off, capture stops, or you hide PixelWindow, the app uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
+Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample a cropped region around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. PixelWindow remembers both Automatic modes across launches and resumes the saved mode when Screen Recording access is available. If access remains off, capture stops, or you hide PixelWindow, the app uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
 
 Choose **Automatic (Local)** when a ruler spans light and dark backgrounds. Tick marks, border segments, and characters use white or black according to the brightness behind them. The compact readout also uses its own background.
 
@@ -62,8 +64,9 @@ Ticks, keyboard steps, and presets use macOS points. On Retina displays, the cen
 
 ## Manual verification
 
-- Launch the app and check for a translucent 300 × 300 pt ruler with marks on all four sides.
+- Launch the app without a saved session and check for a translucent 300 × 300 pt ruler with marks on all four sides.
 - Drag the center, then each edge and corner. Resize below the size of the center label, open a second small ruler, and check that the two readouts stack and disappear as the rulers grow or close.
 - Apply the 800 × 600 preset, copy width and height, and verify 800 and 600. Check that Command-N duplicates dimensions and opacity.
 - Fill the current display, then press Escape. Verify that the previous frame is restored and that **Keep On Top** applies only to the selected ruler.
 - On Retina and mixed-scale displays, move the ruler between screens and check that the point dimensions stay the same and the backing-pixel dimensions update.
+- Set up two rulers with different sizes, positions, colors, opacity, and **Keep On Top** settings. Quit with Command-Q and relaunch. Verify both rulers and the selected contrast mode are restored.

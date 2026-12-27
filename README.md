@@ -14,7 +14,7 @@ The download is ad hoc signed with Hardened Runtime enabled. macOS may require y
 
 To verify the download from a local clone, run `cd releases && shasum -a 256 -c PixelWindow-macos-universal.zip.sha256`.
 
-## What’s new since Adobe AIR
+## What’s new since the Adobe AIR version
 
 - **Pick your colors.** Choose from six ruler colors including the original Classic purple. Pick a rounded Dock icon or let it follow the active ruler.
 - **Read ticks on light and dark backgrounds.** Choose Two-Tone, Light, Dark, Automatic for the whole ruler, or Automatic (Local) for mixed backgrounds. Use **Tick Style** to switch between standard and Classic tick lengths.
@@ -67,7 +67,7 @@ The release build uses local ad hoc signing. Distribution requires Developer ID 
 
 The **Ruler** menu also lets you keep individual rulers on top, apply size presets, and copy width or height as plain text. When the ruler is too small for its dimensions to fit, the readout moves to the top of the display.
 
-Orange is the initial color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler, and duplicates inherit its color.
+Orange is the new default color. **Classic** uses the original AIR ruler's purple fill. Blue, Green, Red, and Gray are also available. Color changes apply to the selected ruler, and duplicates inherit its color.
 
 After you quit, PixelWindow reopens the rulers you left open with their positions, dimensions, colors, opacity, and **Keep On Top** settings. If a saved ruler is out of reach on the connected displays, PixelWindow moves it into reach at the same size. If you closed every ruler, the next launch opens a new one in your last selected color.
 

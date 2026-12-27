@@ -13,6 +13,12 @@
 		011000000000000000000005 /* RulerWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000005 /* RulerWindowController.swift */; };
 		011000000000000000000006 /* RulerColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000007 /* RulerColor.swift */; };
 		011000000000000000000007 /* RulerContrast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012000000000000000000008 /* RulerContrast.swift */; };
+		011000000000000000000008 /* PixelWindowOrange.icns in Resources */ = {isa = PBXBuildFile; fileRef = 01200000000000000000000A /* PixelWindowOrange.icns */; };
+		011000000000000000000009 /* PixelWindowPurple.icns in Resources */ = {isa = PBXBuildFile; fileRef = 01200000000000000000000B /* PixelWindowPurple.icns */; };
+		01100000000000000000000A /* PixelWindowBlue.icns in Resources */ = {isa = PBXBuildFile; fileRef = 01200000000000000000000C /* PixelWindowBlue.icns */; };
+		01100000000000000000000B /* PixelWindowGreen.icns in Resources */ = {isa = PBXBuildFile; fileRef = 01200000000000000000000D /* PixelWindowGreen.icns */; };
+		01100000000000000000000C /* PixelWindowRed.icns in Resources */ = {isa = PBXBuildFile; fileRef = 01200000000000000000000E /* PixelWindowRed.icns */; };
+		01100000000000000000000D /* PixelWindowGray.icns in Resources */ = {isa = PBXBuildFile; fileRef = 01200000000000000000000F /* PixelWindowGray.icns */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +31,12 @@
 		012000000000000000000007 /* RulerColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerColor.swift; sourceTree = "<group>"; };
 		012000000000000000000008 /* RulerContrast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulerContrast.swift; sourceTree = "<group>"; };
 		012000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		01200000000000000000000A /* PixelWindowOrange.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = PixelWindowOrange.icns; sourceTree = "<group>"; };
+		01200000000000000000000B /* PixelWindowPurple.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = PixelWindowPurple.icns; sourceTree = "<group>"; };
+		01200000000000000000000C /* PixelWindowBlue.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = PixelWindowBlue.icns; sourceTree = "<group>"; };
+		01200000000000000000000D /* PixelWindowGreen.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = PixelWindowGreen.icns; sourceTree = "<group>"; };
+		01200000000000000000000E /* PixelWindowRed.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = PixelWindowRed.icns; sourceTree = "<group>"; };
+		01200000000000000000000F /* PixelWindowGray.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = PixelWindowGray.icns; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -44,6 +56,7 @@
 				012000000000000000000003 /* RulerGeometry.swift */,
 				012000000000000000000004 /* RulerView.swift */,
 				012000000000000000000005 /* RulerWindowController.swift */,
+				013000000000000000000004 /* Resources */,
 			);
 			path = PixelWindow;
 			sourceTree = "<group>";
@@ -54,13 +67,29 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		013000000000000000000004 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				01200000000000000000000A /* PixelWindowOrange.icns */,
+				01200000000000000000000B /* PixelWindowPurple.icns */,
+				01200000000000000000000C /* PixelWindowBlue.icns */,
+				01200000000000000000000D /* PixelWindowGreen.icns */,
+				01200000000000000000000E /* PixelWindowRed.icns */,
+				01200000000000000000000F /* PixelWindowGray.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
 		014000000000000000000001 /* PixelWindow */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 017000000000000000000002 /* Target configurations */;
-			buildPhases = (016000000000000000000001 /* Sources */);
+			buildPhases = (
+				016000000000000000000001 /* Sources */,
+				016000000000000000000002 /* Resources */,
+			);
 			buildRules = ();
 			dependencies = ();
 			name = PixelWindow;
@@ -86,6 +115,22 @@
 			targets = (014000000000000000000001 /* PixelWindow */);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		016000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				011000000000000000000008 /* PixelWindowOrange.icns in Resources */,
+				011000000000000000000009 /* PixelWindowPurple.icns in Resources */,
+				01100000000000000000000A /* PixelWindowBlue.icns in Resources */,
+				01100000000000000000000B /* PixelWindowGreen.icns in Resources */,
+				01100000000000000000000C /* PixelWindowRed.icns in Resources */,
+				01100000000000000000000D /* PixelWindowGray.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		016000000000000000000001 /* Sources */ = {

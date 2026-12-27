@@ -60,6 +60,7 @@ final class HelpWindowController: NSWindowController {
             ("Move and resize", [
                 ("Move", "Drag inside the ruler or press an arrow key to move one point."),
                 ("Resize", "Drag an edge or corner, or hold Option and press an arrow key. Hold Shift to move or resize in five-point steps."),
+                ("Expand one edge", "Hold Command and press an arrow key to expand in that direction by one point while the opposite edge stays fixed. Add Shift to expand by five points."),
                 ("Full Screen", "Fill the current display. Press Escape to restore the previous size and position."),
             ]),
             ("Tick Contrast", [

@@ -172,19 +172,25 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
         guard !fillsScreen, let window, let key = event.specialKey else { return false }
 
         let step: CGFloat = flags.contains(.shift) ? 5 : 1
+        let edge: RulerEdges
         let delta: CGPoint
         switch key {
-        case .leftArrow: delta = CGPoint(x: -step, y: 0)
-        case .rightArrow: delta = CGPoint(x: step, y: 0)
-        case .upArrow: delta = CGPoint(x: 0, y: step)
-        case .downArrow: delta = CGPoint(x: 0, y: -step)
+        case .leftArrow: (edge, delta) = (.left, CGPoint(x: -step, y: 0))
+        case .rightArrow: (edge, delta) = (.right, CGPoint(x: step, y: 0))
+        case .upArrow: (edge, delta) = (.top, CGPoint(x: 0, y: step))
+        case .downArrow: (edge, delta) = (.bottom, CGPoint(x: 0, y: -step))
         default: return false
         }
 
         let frame = window.frame
-        let newFrame = resizes
-            ? RulerGeometry.resizedFrame(frame, to: CGSize(width: frame.width + delta.x, height: frame.height - delta.y))
-            : frame.offsetBy(dx: delta.x, dy: delta.y)
+        let newFrame: CGRect
+        if resizes {
+            newFrame = RulerGeometry.resizedFrame(frame, to: CGSize(width: frame.width + delta.x, height: frame.height - delta.y))
+        } else if flags.contains(.command) {
+            newFrame = RulerGeometry.draggedFrame(from: frame, edges: edge, delta: delta)
+        } else {
+            newFrame = frame.offsetBy(dx: delta.x, dy: delta.y)
+        }
         window.setFrame(newFrame, display: true)
         return true
     }

@@ -64,11 +64,11 @@ final class HelpWindowController: NSWindowController {
                 ("Full Screen", "Fill the current display. Press Escape to restore the previous size and position."),
             ]),
             ("Tick Contrast", [
-                ("Two-Tone", "The default for everyday use. Adjacent pixels alternate pure black and white along each tick and border, so it works well over both light and dark content. This results in a lighter color tick, if the ticks are too light use one of the other modes listed below."),
+                ("Two-Tone", "Alternates black and white pixels along ticks and borders and uses black text. Ticks can look speckled on standard-density displays. Choose another mode for solid strokes."),
                 ("Automatic", "Picks one color for the entire ruler based on the overall brightness behind it. The ticks, borders, and text switch together to white over dark content or black over light content."),
                 ("Automatic (Local)", "Checks brightness in smaller areas. Individual ticks, border segments, and letters can switch between black and white independently. Use this when the ruler crosses light and dark areas."),
-                ("Light", "Uses solid white ticks and borders. Useful over a dark background."),
-                ("Dark", "Uses solid black ticks and borders. Useful over a light background."),
+                ("Light", "Uses solid white ticks, borders, and text over dark backgrounds."),
+                ("Dark", "Uses solid black ticks, borders, and text over light backgrounds."),
                 ("Screen Recording", "Both Automatic modes require macOS Screen Recording access to check brightness. If access is unavailable, PixelWindow uses your last manual contrast choice."),
             ]),
             ("Customize the ruler", [

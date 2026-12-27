@@ -5,6 +5,8 @@ import ScreenCaptureKit
 
 enum TickTone: Equatable {
     case twoTone, light, dark
+
+    var textColor: NSColor { self == .light ? .white : .black }
 }
 
 enum TickContrast: String, CaseIterable {

@@ -6,7 +6,7 @@ PixelWindow is a translucent desktop ruler originally created by Christian Cantr
   <img src="docs/screenshots/rulers.png" alt="Two translucent PixelWindow rulers in Orange and Classic purple, with point and Retina backing-pixel readouts." width="920">
 </picture>
 
-## Download PixelWindow 2.1.1
+## Download PixelWindow 2.1.2
 
 Download [PixelWindow for macOS](releases/PixelWindow-macos-universal.zip) and its [SHA-256 checksum](releases/PixelWindow-macos-universal.zip.sha256). The app supports Apple silicon and Intel Macs running macOS 14 or later. Unzip the archive and move **PixelWindow.app** to Applications.
 
@@ -28,6 +28,10 @@ To verify the download from a local clone, run `cd releases && shasum -a 256 -c 
 
 *Automatic (Local) shown on a staged light-and-dark backdrop.*
 
+### In 2.1.2
+
+Light mode now uses white text alongside white ticks and borders, including in the compact readout. The contrast guide explains how Automatic (Local) can color each character independently and how Two-Tone looks on standard-density displays.
+
 ### In 2.1.1
 
 Automatic contrast resumes after unhiding PixelWindow or changing displays. Local contrast samples each display a ruler crosses and skips repainting when the resolved colors stay the same. Release builds enable Hardened Runtime and omit the development debugger entitlement.
@@ -45,7 +49,7 @@ xcodebuild -project macOS/PixelWindow.xcodeproj -scheme PixelWindow \
 open build/Build/Products/Release/PixelWindow.app
 ```
 
-The release build uses local ad hoc signing. Distribution requires Developer ID signing and notarization.
+The release build uses local ad hoc signing. When testing Screen Recording, use one installed copy of PixelWindow. If you already have PixelWindow in Applications, replace it with the build you want to test before approving access. macOS can otherwise reopen the older copy with a different signature. Distribution requires Developer ID signing and notarization.
 
 ## Controls
 
@@ -73,11 +77,13 @@ After you quit, PixelWindow reopens the rulers you left open with their position
 
 **Follow Ruler Color** is the default. It matches the active ruler and uses purple for **Classic**. You can also choose any of the six icons as a fixed color. The Dock icon choice carries over between launches and also applies to the About panel. Finder uses the bundled orange icon.
 
-**Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke. **Light** uses white ticks. **Dark** uses black ticks.
+**Tick Contrast** defaults to **Two-Tone**, which alternates white and black pixels along each one-backing-pixel stroke and uses black text. The alternating pattern can look noticeably speckled on standard-density (non-Retina) displays. Try **Light**, **Dark**, or an Automatic mode if you prefer solid strokes.
 
-Choose **Automatic** to switch each ruler’s ticks and borders together between solid white and solid black. PixelWindow uses macOS Screen Recording access to sample cropped regions around its visible rulers and keeps the samples in memory. macOS handles the permission prompt. PixelWindow remembers both Automatic modes across launches and resumes the saved mode when rulers become visible again or the display configuration changes. If access is unavailable or capture is stopped from the system menu, PixelWindow uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
+**Light** uses white ticks, borders, and text. **Dark** uses black ticks, borders, and text. **Automatic** switches those elements together between white and black for each ruler.
 
-Choose **Automatic (Local)** when a ruler spans light and dark backgrounds. Tick marks, border segments, and characters use white or black according to the brightness behind them. The compact readout also uses its own background.
+Both Automatic modes use macOS Screen Recording access to sample cropped regions around visible rulers and keep the samples in memory. macOS handles the permission prompt. PixelWindow remembers both Automatic modes across launches and resumes the saved mode when rulers become visible again or the display configuration changes. If access is unavailable or capture is stopped from the system menu, PixelWindow uses the last manual choice. Screen Recording permission is managed in **System Settings → Privacy & Security → Screen & System Audio Recording**. An ad hoc signed rebuild may require approval again because its code signature has changed.
+
+Choose **Automatic (Local)** when a ruler spans light and dark backgrounds. Tick marks, border segments, and individual characters use white or black according to the brightness behind them. A single label can contain both colors. The compact readout chooses one color from its own background.
 
 **Presets (pt)** includes the original 800 × 600, 1024 × 768, and 1280 × 800 sizes and these widescreen sizes.
 

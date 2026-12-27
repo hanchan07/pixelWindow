@@ -83,7 +83,7 @@ final class RulerView: NSView {
     private var tickTone: TickTone = .twoTone
     private var localContrast: LocalRulerContrast?
     private var localDrawing: LocalDrawing?
-    private(set) var textColor: NSColor = .black
+    var textColor: NSColor { tickTone.textColor }
     private var drag: Drag?
     private var scrollRemainder: CGFloat = 0
 
@@ -107,12 +107,10 @@ final class RulerView: NSView {
     private var primaryText: NSAttributedString { styled(pointReadout, font: readoutFont) }
     private var secondaryText: NSAttributedString { styled(pixelReadout, font: secondaryFont) }
 
-    func setContrast(tickTone: TickTone, automatic: Bool, local: LocalRulerContrast? = nil) {
-        let textColor = automatic && tickTone == .light ? NSColor.white : .black
-        let baseColorChanged = tickTone != self.tickTone || textColor != self.textColor
+    func setContrast(tickTone: TickTone, local: LocalRulerContrast? = nil) {
+        let baseColorChanged = tickTone != self.tickTone
         let previous = localDrawing
         self.tickTone = tickTone
-        self.textColor = textColor
         localContrast = local
         localDrawing = local.map { resolveLocalDrawing($0, key: layoutKey()) }
         if baseColorChanged || localDrawing?.key != previous?.key || localDrawing?.colors != previous?.colors {
@@ -348,7 +346,7 @@ final class RulerView: NSView {
         let colored = NSMutableAttributedString(attributedString: label.text)
         let defaultGlyphTone: TickTone = textColor == .white ? .light : .dark
         for (glyph, tone) in zip(label.glyphs, colors) where tone != defaultGlyphTone {
-            colored.addAttribute(.foregroundColor, value: tone == .light ? NSColor.white : .black, range: glyph.range)
+            colored.addAttribute(.foregroundColor, value: tone.textColor, range: glyph.range)
         }
         colored.draw(at: label.rect.origin)
     }

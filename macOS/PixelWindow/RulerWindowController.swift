@@ -106,25 +106,24 @@ final class RulerWindowController: NSWindowController, NSWindowDelegate {
 
     func setTickTone(_ tone: TickTone) {
         lastAutomaticTone = nil
-        setContrast(tickTone: tone, automatic: false)
+        setContrast(tickTone: tone)
     }
 
     func setAutomaticTickTone(_ tone: TickTone?) {
         if let tone { lastAutomaticTone = tone }
-        setContrast(tickTone: lastAutomaticTone ?? .dark, automatic: true)
+        setContrast(tickTone: lastAutomaticTone ?? .dark)
     }
 
     func setLocalAutomaticContrast(_ contrast: LocalRulerContrast, compactTone: TickTone?) {
         if let tone = contrast.uniformTone(previous: lastAutomaticTone) {
             lastAutomaticTone = tone
         }
-        setContrast(tickTone: lastAutomaticTone ?? .dark, automatic: true, local: contrast)
-        if let compactTone { compactReadout?.textColor = compactTone == .light ? .white : .black }
+        setContrast(tickTone: lastAutomaticTone ?? .dark, local: contrast, compactTone: compactTone)
     }
 
-    private func setContrast(tickTone: TickTone, automatic: Bool, local: LocalRulerContrast? = nil) {
-        rulerView.setContrast(tickTone: tickTone, automatic: automatic, local: local)
-        compactReadout?.textColor = rulerView.textColor
+    private func setContrast(tickTone: TickTone, local: LocalRulerContrast? = nil, compactTone: TickTone? = nil) {
+        rulerView.setContrast(tickTone: tickTone, local: local)
+        compactReadout?.textColor = (compactTone ?? tickTone).textColor
     }
 
     func toggleKeepOnTop() {

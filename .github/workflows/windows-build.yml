@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/windows-wpf]
+    tags: [windows-preview-*]
     paths:
       - 'windows/**'
       - '.github/workflows/windows-build.yml'
@@ -37,3 +38,30 @@ jobs:
           name: PixelWindow-${{ matrix.target }}
           path: build/windows/${{ matrix.target }}/
           if-no-files-found: error
+
+  publish-preview:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-preview-')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish Windows preview ZIPs
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for target in win-x64 win-arm64; do
+            artifact="PixelWindow-$target"
+            artifact_id=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq ".artifacts[] | select(.name == \"$artifact\" and .expired == false) | .id")
+            test -n "$artifact_id"
+            gh api "repos/$GH_REPO/actions/artifacts/$artifact_id/zip" > "$artifact.zip"
+            unzip -tq "$artifact.zip"
+          done
+
+          gh release create "$GITHUB_REF_NAME" PixelWindow-win-x64.zip PixelWindow-win-arm64.zip \
+            --verify-tag --prerelease --latest=false --notes-from-tag \
+            --title "PixelWindow Windows Preview ${GITHUB_REF_NAME#windows-preview-}"

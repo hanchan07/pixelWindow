@@ -62,6 +62,8 @@ jobs:
             unzip -tq "$artifact.zip"
           done
 
+          tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.sha')
+          gh api "repos/$GH_REPO/git/tags/$tag_sha" --jq '.message' > release-notes.md
           gh release create "$GITHUB_REF_NAME" PixelWindow-win-x64.zip PixelWindow-win-arm64.zip \
-            --verify-tag --prerelease --latest=false --notes-from-tag \
+            --verify-tag --prerelease --latest=false --notes-file release-notes.md \
             --title "PixelWindow Windows Preview ${GITHUB_REF_NAME#windows-preview-}"
